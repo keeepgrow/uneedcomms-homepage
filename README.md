@@ -2,7 +2,7 @@
 
 유니드컴즈 공식 홈페이지. **React + Vite** 로 개발하고 **GitHub Pages** 에 배포합니다.
 
-- 배포 URL: https://keeepgrow.github.io/uneedcomms-homepage/
+- 배포 URL: https://www.uneedcomms.com/
 - 디자인(Figma): https://www.figma.com/design/6x5kQw3M8cZtFWnymppT8m/%ED%99%88%ED%8E%98%EC%9D%B4%EC%A7%80?node-id=266-463
   - 작업 기준 프레임: **Main 1-1** (`node-id=266-463`)
 
@@ -27,7 +27,7 @@ npm install      # 최초 1회 (또는 의존성 변경 시)
 npm run dev      # 개발 서버 실행
 ```
 
-- 개발 서버 주소: http://localhost:5173/uneedcomms-homepage/
+- 개발 서버 주소: http://localhost:5173/
   (포트를 바꾸려면 `npm run dev -- --port 5188`)
 - 코드를 저장하면 브라우저에 즉시 반영됩니다(HMR).
 
