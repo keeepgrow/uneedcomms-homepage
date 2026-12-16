@@ -27,7 +27,7 @@ COMMON = {
     "availability": "in_stock",
     "condition": "new",
     "product_category": "Software > Business & Productivity Software",
-    "target_countries": ["US", "KR"],  # 일반 업로드는 이 값과 관계없이 US로 처리된다(스펙)
+    "target_countries": ["US"],  # 일반 업로드는 이 값과 관계없이 US로 처리된다(스펙)
     "store_country": "US",
     "is_eligible_search": True,
 }
