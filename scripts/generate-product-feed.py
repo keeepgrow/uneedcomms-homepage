@@ -5,7 +5,7 @@
 
 - 킵그로우: 스토어 공개 API와 상품 페이지에서 판매 중인 상품·요금제·요금제별 기능을 읽어 자동으로 만든다.
 - DecaGEO·ModoAI·Mesion: 아래 STATIC_ROWS에 손으로 적는다. 가격이 바뀌면 여기만 고친다.
-- 공개 가격이 없는 상품은 price 필드를 넣지 않는다(스펙상 필수라 해당 행은 거부될 수 있다).
+- 공개 가격이 없는 상품(DecaGEO Enterprise, Mesion)은 피드에 넣지 않는다. price는 필수 필드라 Business Hub 검증에서 거부된다(2026-12-16 확인).
 
 실행: python3 -I scripts/generate-product-feed.py
 의존성: 파이썬 표준 라이브러리만 사용.
@@ -259,6 +259,7 @@ DECA_COMMON = {
     **DECA_POLICY,
 }
 
+# 공개 가격이 없는 DecaGEO Enterprise·Mesion은 넣지 않는다(price 필수). 가격이 공개되면 여기에 행을 추가한다.
 STATIC_ROWS = [
     {
         **DECA_COMMON,
@@ -279,15 +280,6 @@ STATIC_ROWS = [
         "price": "49.00 USD",
     },
     {
-        **DECA_COMMON,
-        "item_id": "decageo-enterprise",
-        "variant_dict": {"plan": "Enterprise"},
-        "title": "DecaGEO Enterprise – AI Visibility Program for Brands",
-        "description": f"{DECA_ABOUT} Enterprise: custom pricing and scope for larger brands and agencies. "
-        "Contact DecaGEO for a quote.",
-        # 공개 가격 없음(Custom) → price 생략
-    },
-    {
         "item_id": "modoai-starter-monthly",
         "title": "ModoAI Starter – AI Creative Team for Product Photos (Monthly)",
         "description": (
@@ -302,20 +294,6 @@ STATIC_ROWS = [
         "brand": "ModoAI",
         "image_url": "https://modoai.io/meta/og-image-260820-ko.jpg",
         "price": "75.00 USD",
-    },
-    {
-        "item_id": "mesion-sales-campaign",
-        "title": "메시온(Mesion) – 네이버 톡톡·카카오 브랜드메시지 AI 세일즈 캠페인",
-        "description": (
-            "Mesion은 네이버 스마트 톡톡과 카카오 브랜드메시지로, 회원은 물론 네이버페이 비회원 고객까지 닿는 "
-            "세일즈 캠페인 솔루션입니다. 캠페인 기획부터 타겟 선정, 문구·소재 제작, 성과 분석까지 AI 에이전트가 "
-            "전담해 쇼핑몰의 총매출을 키웁니다. 요금은 발송 채널과 발송량에 따라 달라지며 도입 상담으로 안내됩니다. "
-            "메시온은 유니드컴즈가 운영합니다."
-        ),
-        "url": "https://app.mesion.ai/auth/login",
-        "brand": "Mesion",
-        "image_url": f"{SITE}/feed/images/mesion.png",
-        # 공개 가격 없음 → price 생략
     },
 ]
 
@@ -345,8 +323,8 @@ def main():
     OUT.write_bytes(data)
     # mtime=0: 내용이 같으면 압축 파일도 같은 바이트가 되어 git에 불필요한 변경이 생기지 않는다.
     OUT_GZ.write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
-    no_price = sum("price" not in r for r in rows)
-    print(f"{len(rows)}행 저장(가격 없는 행 {no_price}): {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)}")
+    assert all(r.get("price") for r in rows), "price 없는 행이 있다(필수 필드)"
+    print(f"{len(rows)}행 저장: {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
