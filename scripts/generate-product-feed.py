@@ -10,6 +10,7 @@
 실행: python3 -I scripts/generate-product-feed.py
 의존성: 파이썬 표준 라이브러리만 사용.
 """
+import gzip
 import html
 import json
 import re
@@ -18,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "feed" / "products.jsonl"
+# Business Hub 등록용. 압축하지 않은 .jsonl은 받지 않으므로 같은 내용을 gzip으로 압축해 함께 만든다.
+OUT_GZ = OUT.with_name(OUT.name + ".gz")
 SITE = "https://www.uneedcomms.com"
 UA = {"User-Agent": "Mozilla/5.0 (uneedcomms-product-feed)"}
 
@@ -338,11 +341,12 @@ def main():
     ids = [r["item_id"] for r in rows]
     assert len(ids) == len(set(ids)), "item_id 중복"
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUT.open("w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")
+    OUT.write_bytes(data)
+    # mtime=0: 내용이 같으면 압축 파일도 같은 바이트가 되어 git에 불필요한 변경이 생기지 않는다.
+    OUT_GZ.write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
     no_price = sum("price" not in r for r in rows)
-    print(f"{len(rows)}행 저장(가격 없는 행 {no_price}): {OUT.relative_to(ROOT)}")
+    print(f"{len(rows)}행 저장(가격 없는 행 {no_price}): {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
