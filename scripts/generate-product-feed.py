@@ -5,7 +5,7 @@
 
 - 킵그로우: 스토어 공개 API와 상품 페이지에서 판매 중인 상품·요금제·요금제별 기능을 읽어 자동으로 만든다.
 - DecaGEO·ModoAI·Mesion: 아래 STATIC_ROWS에 손으로 적는다. 가격이 바뀌면 여기만 고친다.
-- 공개 가격이 없는 상품은 price 필드를 넣지 않는다(스펙상 필수라 해당 행은 거부될 수 있다).
+- 공개 가격이 없는 상품(DecaGEO Enterprise, Mesion)은 피드에 넣지 않는다. price는 필수 필드라 Business Hub 검증에서 거부된다(2026-12-16 확인).
 
 실행: python3 -I scripts/generate-product-feed.py
 의존성: 파이썬 표준 라이브러리만 사용.
@@ -14,6 +14,7 @@ import gzip
 import html
 import json
 import re
+import shutil
 import urllib.request
 from pathlib import Path
 
@@ -22,6 +23,9 @@ OUT = ROOT / "public" / "feed" / "products.jsonl"
 # Business Hub 등록용. 압축하지 않은 .jsonl은 받지 않으므로 같은 내용을 gzip으로 압축해 함께 만든다.
 OUT_GZ = OUT.with_name(OUT.name + ".gz")
 SITE = "https://www.uneedcomms.com"
+# 이동 페이지 폴더. Business Hub는 프로필에 인증된 도메인(uneedcomms.com)의 상품 주소만 받는다.
+# 실제 상품 페이지는 다른 도메인에 있으므로, 상품 주소마다 /go/<이름>/ 정적 페이지를 만들어 그쪽으로 넘긴다.
+GO_DIR = ROOT / "public" / "go"
 UA = {"User-Agent": "Mozilla/5.0 (uneedcomms-product-feed)"}
 
 COMMON = {
@@ -259,6 +263,7 @@ DECA_COMMON = {
     **DECA_POLICY,
 }
 
+# 공개 가격이 없는 DecaGEO Enterprise·Mesion은 넣지 않는다(price 필수). 가격이 공개되면 여기에 행을 추가한다.
 STATIC_ROWS = [
     {
         **DECA_COMMON,
@@ -279,15 +284,6 @@ STATIC_ROWS = [
         "price": "49.00 USD",
     },
     {
-        **DECA_COMMON,
-        "item_id": "decageo-enterprise",
-        "variant_dict": {"plan": "Enterprise"},
-        "title": "DecaGEO Enterprise – AI Visibility Program for Brands",
-        "description": f"{DECA_ABOUT} Enterprise: custom pricing and scope for larger brands and agencies. "
-        "Contact DecaGEO for a quote.",
-        # 공개 가격 없음(Custom) → price 생략
-    },
-    {
         "item_id": "modoai-starter-monthly",
         "title": "ModoAI Starter – AI Creative Team for Product Photos (Monthly)",
         "description": (
@@ -302,20 +298,6 @@ STATIC_ROWS = [
         "brand": "ModoAI",
         "image_url": "https://modoai.io/meta/og-image-260820-ko.jpg",
         "price": "75.00 USD",
-    },
-    {
-        "item_id": "mesion-sales-campaign",
-        "title": "메시온(Mesion) – 네이버 톡톡·카카오 브랜드메시지 AI 세일즈 캠페인",
-        "description": (
-            "Mesion은 네이버 스마트 톡톡과 카카오 브랜드메시지로, 회원은 물론 네이버페이 비회원 고객까지 닿는 "
-            "세일즈 캠페인 솔루션입니다. 캠페인 기획부터 타겟 선정, 문구·소재 제작, 성과 분석까지 AI 에이전트가 "
-            "전담해 쇼핑몰의 총매출을 키웁니다. 요금은 발송 채널과 발송량에 따라 달라지며 도입 상담으로 안내됩니다. "
-            "메시온은 유니드컴즈가 운영합니다."
-        ),
-        "url": "https://app.mesion.ai/auth/login",
-        "brand": "Mesion",
-        "image_url": f"{SITE}/feed/images/mesion.png",
-        # 공개 가격 없음 → price 생략
     },
 ]
 
@@ -336,8 +318,104 @@ def finalize(row):
     return row
 
 
+# 이동 페이지 이름(주소에 그대로 드러난다). 영문 소문자·숫자·하이픈만 쓴다.
+# 한 번 정한 이름은 바꾸지 않는다(피드 스펙: 상품 주소는 안정적으로 유지). 상품명이 바뀌어도 그대로 둔다.
+# 킵그로우는 스토어 상품 번호 → 이름. 여기에 없는 새 상품은 keepgrow-<번호>로 만들어지고 실행 시 알림이 뜬다.
+KG_GO_SLUGS = {
+    71: "keepgrow-1-second-signup-cafe24",
+    81: "keepgrow-1-second-signup-makeshop",
+    101: "keepgrow-1-second-signup-imweb",
+    420: "keepgrow-1-second-signup-godomall",
+    431: "keepgrow-1-second-coupon",
+    127: "keepgrow-first-purchase-marketing-day-1",
+    128: "keepgrow-first-purchase-marketing-day-3",
+    129: "keepgrow-first-purchase-marketing-day-6",
+    130: "keepgrow-first-purchase-marketing-day-9",
+    131: "keepgrow-first-purchase-marketing-custom",
+    132: "keepgrow-repurchase-marketing-custom",
+    133: "keepgrow-revisit-marketing-custom",
+    134: "keepgrow-birthday-marketing-custom",
+    135: "keepgrow-signup-anniversary-marketing",
+    183: "keepgrow-cart-recovery-marketing-custom",
+    245: "keepgrow-instagram-product-ai-manager",
+    318: "keepgrow-naver-shopping-search-ads-ai-manager",
+    327: "keepgrow-instagram-content-ai-manager",
+    338: "keepgrow-meta-conversion-tracking-ai-manager",
+    407: "keepgrow-naver-review-ai-manager",
+    408: "keepgrow-instagram-post-ai-manager",
+}
+STATIC_GO_SLUGS = {
+    "https://decageo.ai/pricing": "decageo-ai-visibility-tracking",
+    "https://modoai.io/": "modoai-ai-product-photos",
+}
+UNNAMED = []  # 이름을 아직 정하지 않은 킵그로우 상품 번호
+
+
+def go_slug(url):
+    """실제 상품 주소 → 이동 페이지 이름."""
+    m = re.fullmatch(r"https://app\.keepgrow\.com/products/process-templates/(\d+)", url)
+    if m:
+        idx = int(m.group(1))
+        if idx not in KG_GO_SLUGS and idx not in UNNAMED:
+            UNNAMED.append(idx)
+        return KG_GO_SLUGS.get(idx, f"keepgrow-{idx}")
+    if url in STATIC_GO_SLUGS:
+        return STATIC_GO_SLUGS[url]
+    raise ValueError(f"이동 페이지 이름 규칙이 없는 주소: {url}")
+
+
+GO_PAGE = """<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="{target}">
+<meta http-equiv="refresh" content="0; url={target}">
+<script>location.replace({target_js});</script>
+</head>
+<body>
+<p><a href="{target}">{title}</a></p>
+</body>
+</html>
+"""
+
+
+def write_go_pages(rows):
+    """행의 url을 이동 페이지 주소로 바꾸고, 이동 페이지(정적 HTML)를 새로 만든다.
+
+    GitHub Pages는 서버 리다이렉트(301)를 지원하지 않아 meta refresh와 스크립트로 넘긴다.
+    """
+    if GO_DIR.exists():
+        shutil.rmtree(GO_DIR)  # 판매가 끝난 상품의 페이지가 남지 않게 매번 새로 만든다
+    targets = {}
+    for row in rows:
+        target = row["url"]
+        slug = go_slug(target)
+        if slug not in targets:
+            targets[slug] = target
+            page = GO_DIR / slug / "index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                GO_PAGE.format(
+                    lang="ko" if "keepgrow" in slug else "en",
+                    title=html.escape(row["title"]),
+                    target=html.escape(target, quote=True),
+                    target_js=json.dumps(target).replace("<", "\\u003c"),
+                ),
+                encoding="utf-8",
+            )
+        assert targets[slug] == target, f"이동 페이지 이름 충돌: {slug}"
+        row["url"] = f"{SITE}/go/{slug}/"
+    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in targets), "이동 페이지 이름 형식 오류"
+    if UNNAMED:
+        print(f"알림: 이름 없는 킵그로우 상품 {UNNAMED} → keepgrow-<번호>로 만들었다. KG_GO_SLUGS에 이름을 추가한다.")
+    return len(targets)
+
+
 def main():
     rows = [finalize(r) for r in keepgrow_rows()] + [finalize(r) for r in STATIC_ROWS]
+    go_count = write_go_pages(rows)
     ids = [r["item_id"] for r in rows]
     assert len(ids) == len(set(ids)), "item_id 중복"
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -345,8 +423,8 @@ def main():
     OUT.write_bytes(data)
     # mtime=0: 내용이 같으면 압축 파일도 같은 바이트가 되어 git에 불필요한 변경이 생기지 않는다.
     OUT_GZ.write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
-    no_price = sum("price" not in r for r in rows)
-    print(f"{len(rows)}행 저장(가격 없는 행 {no_price}): {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)}")
+    assert all(r.get("price") for r in rows), "price 없는 행이 있다(필수 필드)"
+    print(f"{len(rows)}행 저장: {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)} / 이동 페이지 {go_count}개: {GO_DIR.relative_to(ROOT)}/")
 
 
 if __name__ == "__main__":
