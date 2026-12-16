@@ -318,14 +318,49 @@ def finalize(row):
     return row
 
 
+# 이동 페이지 이름(주소에 그대로 드러난다). 영문 소문자·숫자·하이픈만 쓴다.
+# 한 번 정한 이름은 바꾸지 않는다(피드 스펙: 상품 주소는 안정적으로 유지). 상품명이 바뀌어도 그대로 둔다.
+# 킵그로우는 스토어 상품 번호 → 이름. 여기에 없는 새 상품은 keepgrow-<번호>로 만들어지고 실행 시 알림이 뜬다.
+KG_GO_SLUGS = {
+    71: "keepgrow-1-second-signup-cafe24",
+    81: "keepgrow-1-second-signup-makeshop",
+    101: "keepgrow-1-second-signup-imweb",
+    420: "keepgrow-1-second-signup-godomall",
+    431: "keepgrow-1-second-coupon",
+    127: "keepgrow-first-purchase-marketing-day-1",
+    128: "keepgrow-first-purchase-marketing-day-3",
+    129: "keepgrow-first-purchase-marketing-day-6",
+    130: "keepgrow-first-purchase-marketing-day-9",
+    131: "keepgrow-first-purchase-marketing-custom",
+    132: "keepgrow-repurchase-marketing-custom",
+    133: "keepgrow-revisit-marketing-custom",
+    134: "keepgrow-birthday-marketing-custom",
+    135: "keepgrow-signup-anniversary-marketing",
+    183: "keepgrow-cart-recovery-marketing-custom",
+    245: "keepgrow-instagram-product-ai-manager",
+    318: "keepgrow-naver-shopping-search-ads-ai-manager",
+    327: "keepgrow-instagram-content-ai-manager",
+    338: "keepgrow-meta-conversion-tracking-ai-manager",
+    407: "keepgrow-naver-review-ai-manager",
+    408: "keepgrow-instagram-post-ai-manager",
+}
+STATIC_GO_SLUGS = {
+    "https://decageo.ai/pricing": "decageo-ai-visibility-tracking",
+    "https://modoai.io/": "modoai-ai-product-photos",
+}
+UNNAMED = []  # 이름을 아직 정하지 않은 킵그로우 상품 번호
+
+
 def go_slug(url):
-    """실제 상품 주소 → 이동 페이지 이름. 새 도메인이 생기면 여기에 규칙을 추가한다."""
+    """실제 상품 주소 → 이동 페이지 이름."""
     m = re.fullmatch(r"https://app\.keepgrow\.com/products/process-templates/(\d+)", url)
     if m:
-        return f"keepgrow-{m.group(1)}"
-    static = {"https://decageo.ai/pricing": "decageo", "https://modoai.io/": "modoai"}
-    if url in static:
-        return static[url]
+        idx = int(m.group(1))
+        if idx not in KG_GO_SLUGS and idx not in UNNAMED:
+            UNNAMED.append(idx)
+        return KG_GO_SLUGS.get(idx, f"keepgrow-{idx}")
+    if url in STATIC_GO_SLUGS:
+        return STATIC_GO_SLUGS[url]
     raise ValueError(f"이동 페이지 이름 규칙이 없는 주소: {url}")
 
 
@@ -372,6 +407,9 @@ def write_go_pages(rows):
             )
         assert targets[slug] == target, f"이동 페이지 이름 충돌: {slug}"
         row["url"] = f"{SITE}/go/{slug}/"
+    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in targets), "이동 페이지 이름 형식 오류"
+    if UNNAMED:
+        print(f"알림: 이름 없는 킵그로우 상품 {UNNAMED} → keepgrow-<번호>로 만들었다. KG_GO_SLUGS에 이름을 추가한다.")
     return len(targets)
 
 
