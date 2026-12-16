@@ -1,0 +1,335 @@
+"""ChatGPT 상품 피드(Product Feed) 생성 스크립트.
+
+결과물: public/feed/products.jsonl → https://www.uneedcomms.com/feed/products.jsonl
+스펙: https://developers.openai.com/commerce/specs/file-upload/products
+
+- 킵그로우: 스토어 공개 API와 상품 페이지에서 판매 중인 상품·요금제·요금제별 기능을 읽어 자동으로 만든다.
+- DecaGEO·ModoAI·Mesion: 아래 STATIC_ROWS에 손으로 적는다. 가격이 바뀌면 여기만 고친다.
+- 공개 가격이 없는 상품은 price 필드를 넣지 않는다(스펙상 필수라 해당 행은 거부될 수 있다).
+
+실행: python3 -I scripts/generate-product-feed.py
+의존성: 파이썬 표준 라이브러리만 사용.
+"""
+import html
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "public" / "feed" / "products.jsonl"
+SITE = "https://www.uneedcomms.com"
+UA = {"User-Agent": "Mozilla/5.0 (uneedcomms-product-feed)"}
+
+COMMON = {
+    "seller_name": "UNEEDCOMMS",
+    "seller_url": f"{SITE}/",
+    "availability": "in_stock",
+    "condition": "new",
+    "product_category": "Software > Business & Productivity Software",
+    "target_countries": ["US"],  # 일반 업로드는 이 값과 관계없이 US로 처리된다(스펙)
+    "store_country": "US",
+    "is_eligible_search": True,
+}
+
+# ── 킵그로우 ─────────────────────────────────────────────
+KG_CATEGORIES = (64, 65, 66, 68)
+KG_FALLBACK_IMAGE = "https://storage.keepgrow.com/admin/keepgrow_og_image.png"
+KG_POLICY = {
+    "seller_privacy_policy": "https://app.keepgrow.com/posts/detail/622",
+    "seller_tos": "https://app.keepgrow.com/posts/detail/561",
+}
+CHANNEL = {
+    "CAFE24": "카페24",
+    "IMWEB": "아임웹",
+    "MAKESHOP": "메이크샵",
+    "GODOMALL": "고도몰",
+    "NAVER": "네이버 스마트스토어",
+}
+KG_ABOUT = "킵그로우(KeepGrow)는 유니드컴즈가 운영하는 이커머스 AI 마케팅 솔루션입니다."
+
+# 상품군별 보충 설명. 출처를 함께 적는다.
+KG_EXTRA = {
+    # 1초 회원가입: 카페24 앱스토어 표기 수치는 나무위키 '킵그로우 파트너스' 문서(2026-05-15 수정본, 2026년 5월 기준) 인용
+    "KAKAO_SYNC": (
+        "카카오싱크 기반의 간편 회원가입 솔루션입니다. 쇼핑몰 방문자가 아이디·비밀번호를 만들지 않고 "
+        "카카오 계정으로 바로 가입하고, 배송에 필요한 정보까지 한 번에 채워 첫 구매로 이어지게 합니다. "
+        "가입과 동시에 쇼핑몰의 카카오톡 채널 친구를 확보해 이후 마케팅 자산으로 쓸 수 있습니다. "
+        "카페24 앱스토어 간편가입 부문 1위, 누적 도입 13,856곳 이상, 별점 5.0·리뷰 700개 이상으로 "
+        "표기되어 있습니다(2026년 5월 기준)."
+    ),
+    "EASY_COUPON": (
+        "상품 가격 바로 아래에 쿠폰을 적용한 예상 최저가를 보여 주고, 쿠폰 만료·오픈 알림과 "
+        "시간 한정 쿠폰 자동 발급으로 고객이 쿠폰을 찾고 계산하다 이탈하지 않게 돕습니다."
+    ),
+    "KAKAO_AD_MESSAGE_CAROUSEL": (
+        "조건에 맞는 쇼핑몰 회원에게 카카오 캐러셀형 광고 메시지를 자동으로 보내는 마케팅 자동화 상품입니다. "
+        "요금제는 한 달 동안 메시지를 받는 대상 고객 수로 나뉩니다."
+    ),
+}
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+        return r.read().decode("utf-8", "ignore")
+
+
+def store_products():
+    seen = {}
+    for c in KG_CATEGORIES:
+        data = json.loads(get(f"https://gateway.keepgrow.com/app/api/products/category/{c}"))
+        for p in data["data"]:
+            if p.get("status") == "active":
+                seen[p["productIdx"]] = p
+    return [seen[k] for k in sorted(seen)]
+
+
+def page_product(idx):
+    page = get(f"https://app.keepgrow.com/products/process-templates/{idx}")
+    nd = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S).group(1))
+    for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
+        if q["queryKey"][0] == "product":
+            return q["state"]["data"]["data"]
+    raise RuntimeError(f"상품 데이터 없음: {idx}")
+
+
+def plans_of(product):
+    """상품 페이지에 실제로 노출되는 유료 요금제(가격 낮은 순)."""
+    uniq = {}
+    for p in product.get("productPlans") or []:
+        if p.get("totalPrice", 0) > 0:
+            uniq.setdefault(p["planCode"], p)
+    return sorted(uniq.values(), key=lambda p: p["totalPrice"])
+
+
+def plan_features(plan):
+    """요금제 비교표 항목을 '포함/미포함/조건' 문장으로 만든다."""
+    yes, no, cond = [], [], []
+    seen = set()
+    for r in plan.get("productPlanRules") or []:
+        if not r.get("displayFlag"):
+            continue
+        name, val = r["jobName"].strip(), (r.get("ruleExpression") or "").strip()
+        if not val:
+            continue
+        if name in seen and val not in ("지원", "미지원"):
+            cond[-1] = f"{cond[-1]} ~ {val}" if cond else f"{name} {val}"
+            continue
+        seen.add(name)
+        if val == "지원":
+            yes.append(name)
+        elif val == "미지원":
+            no.append(name)
+        else:
+            cond.append(f"{name} {val}")
+    parts = []
+    if cond:
+        parts.append("조건: " + ", ".join(cond))
+    if yes:
+        parts.append("포함: " + ", ".join(yes))
+    if no:
+        parts.append("미포함: " + ", ".join(no))
+    return " / ".join(parts)
+
+
+IMG_RE = r"https://storage\.keepgrow\.com/admin/\d+\.(?:png|jpe?g)"
+
+
+def detail_images(product):
+    imgs = []
+    for field in ("productDetail", "productDetailMobile"):
+        for m in re.findall(IMG_RE, product.get(field) or ""):
+            if m not in imgs:
+                imgs.append(m)
+    return imgs
+
+
+def image_size(url):
+    """PNG·JPEG 헤더에서 (가로, 세로)를 읽는다. 실패하면 None."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+            b = r.read()
+    except Exception:
+        return None
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+    i = 2
+    while b[:2] == b"\xff\xd8" and i < len(b) - 9:
+        if b[i] != 0xFF:
+            i += 1
+            continue
+        marker, seg = b[i + 1], int.from_bytes(b[i + 2:i + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")
+        i += 2 + seg
+    return None
+
+
+def usable(url):
+    """대표 이미지로 쓸 만한지(가로 600px 이상, 세로/가로 0.4~1.6)."""
+    s = image_size(url)
+    return bool(s) and s[0] >= 600 and 0.4 <= s[1] / s[0] <= 1.6
+
+
+def pick_images(products):
+    """상품마다 다른 상품과 겹치지 않고 크기·비율이 맞는 첫 상세 이미지(공통 배너 제외)."""
+    count = {}
+    for imgs in products.values():
+        for i in set(imgs):
+            count[i] = count.get(i, 0) + 1
+    picked = {}
+    for idx, imgs in products.items():
+        own = [i for i in imgs if count[i] == 1]
+        shared = [i for i in imgs if count[i] > 1]
+        picked[idx] = next((i for i in own + shared if usable(i)), KG_FALLBACK_IMAGE)
+    return picked
+
+
+def clean(text):
+    return re.sub(r"\s+", " ", html.unescape(text or "")).strip()
+
+
+def keepgrow_rows():
+    rows = []
+    items = [(sp, page_product(sp["productIdx"])) for sp in store_products()]
+    images = pick_images({sp["productIdx"]: detail_images(prod) for sp, prod in items})
+    for sp, prod in items:
+        idx = sp["productIdx"]
+        plans = plans_of(prod)
+        if not plans:
+            continue
+        channel_key = next(iter(json.loads(sp.get("productRedirectUrl") or "{}")), "")
+        channel = CHANNEL.get(channel_key, channel_key)
+        name = clean(sp["productTitle"])
+        lead = clean(sp.get("productDescription") or prod.get("productDescription"))
+        extra = KG_EXTRA.get(sp.get("touchpoint"), "")
+        variants = len(plans) > 1
+        for plan in plans:
+            pname, total, supply = plan["planName"], plan["totalPrice"], plan["planPrice"]
+            features = plan_features(plan)
+            popular = clean(plan.get("popularComment"))
+            desc = [
+                lead,
+                extra,
+                f"{channel} 쇼핑몰 운영자용 월 구독 서비스입니다.",
+                f"{pname} 요금제 — {features}." if features else f"{pname} 요금제.",
+                f"요금: 월 {total:,}원(부가세 포함, 공급가 {supply:,}원), 매월 자동 결제."
+                + (f" ({popular})" if variants and popular and popular.lower() != pname.lower() else ""),
+                f"요금제 구성: " + ", ".join(f"{p['planName']} 월 {p['totalPrice']:,}원" for p in plans) + "."
+                if variants else "",
+                KG_ABOUT,
+            ]
+            row = {
+                "item_id": f"keepgrow-{idx}-{plan['planCode'].lower()}",
+                "title": f"킵그로우 {name} – {pname} 요금제 (월 구독)",
+                "description": " ".join(d for d in desc if d),
+                "url": f"https://app.keepgrow.com/products/process-templates/{idx}",
+                "brand": "KeepGrow",
+                "image_url": images[idx],
+                "price": f"{total} KRW",
+                **KG_POLICY,
+            }
+            if variants:
+                row.update(group_id=f"keepgrow-{idx}", listing_has_variations=True, variant_dict={"plan": pname})
+            rows.append(row)
+    return rows
+
+
+# ── DecaGEO · ModoAI · Mesion (수동 관리) ─────────────────
+DECA_POLICY = {
+    "seller_privacy_policy": "https://decageo.ai/privacypolicy",
+    "seller_tos": "https://decageo.ai/termsandcondition",
+}
+DECA_ABOUT = (
+    "DecaGEO isn't a rank checker. It's the benchmark for how AI recommends brands. Every week, it shows, "
+    "without bias, which brands AI models like ChatGPT, Gemini, and Perplexity recommend and cite, and why. "
+    "See where you stand against competitors, and find your next move."
+)
+DECA_COMMON = {
+    "group_id": "decageo",
+    "listing_has_variations": True,
+    "url": "https://decageo.ai/pricing",
+    "brand": "DecaGEO",
+    "image_url": f"{SITE}/feed/images/decageo.png",
+    **DECA_POLICY,
+}
+
+STATIC_ROWS = [
+    {
+        **DECA_COMMON,
+        "item_id": "decageo-free",
+        "variant_dict": {"plan": "Free"},
+        "title": "DecaGEO Free – AI Visibility Tracking",
+        "description": f"{DECA_ABOUT} Free plan: start tracking your brand's AI visibility at no cost. "
+        "Plan limits are listed on the DecaGEO pricing page.",
+        "price": "0.00 USD",  # 공개 가격 그대로. 스펙은 양수 가격을 요구하므로 거부될 수 있다
+    },
+    {
+        **DECA_COMMON,
+        "item_id": "decageo-pro-monthly",
+        "variant_dict": {"plan": "Pro"},
+        "title": "DecaGEO Pro – AI Visibility Tracking (Monthly)",
+        "description": f"{DECA_ABOUT} Pro adds full chart history, citation coverage, GEO Patterns, an Action Plan, "
+        "unlimited tracking, and PDF and CSV export. $49 per month, billed monthly.",
+        "price": "49.00 USD",
+    },
+    {
+        **DECA_COMMON,
+        "item_id": "decageo-enterprise",
+        "variant_dict": {"plan": "Enterprise"},
+        "title": "DecaGEO Enterprise – AI Visibility Program for Brands",
+        "description": f"{DECA_ABOUT} Enterprise: custom pricing and scope for larger brands and agencies. "
+        "Contact DecaGEO for a quote.",
+        # 공개 가격 없음(Custom) → price 생략
+    },
+    {
+        "item_id": "modoai-starter-monthly",
+        "title": "ModoAI Starter – AI Creative Team for Product Photos (Monthly)",
+        "description": (
+            "ModoAI isn't an image generator. It's an AI creative team that owns your sales performance. "
+            "Zero prompting. Zero editing. It reads your brand from your store URL, category, and product photos, "
+            "decides what to make and why, and turns your brand's taste into sales-ready product shots. "
+            "Starter: 300 credits every month (1 credit = 1 finished image), the first edit of each image is free, "
+            "and extra credits can be topped up when you run out. One plan, $75 per month plus VAT, cancel anytime. "
+            "Commercial use of generated images is allowed, and uploads are not used to train AI models."
+        ),
+        "url": "https://modoai.io/",
+        "brand": "ModoAI",
+        "image_url": "https://modoai.io/meta/og-image-260820-ko.jpg",
+        "price": "75.00 USD",
+    },
+    {
+        "item_id": "mesion-sales-campaign",
+        "title": "메시온(Mesion) – 네이버 톡톡·카카오 브랜드메시지 AI 세일즈 캠페인",
+        "description": (
+            "Mesion은 네이버 스마트 톡톡과 카카오 브랜드메시지로, 회원은 물론 네이버페이 비회원 고객까지 닿는 "
+            "세일즈 캠페인 솔루션입니다. 캠페인 기획부터 타겟 선정, 문구·소재 제작, 성과 분석까지 AI 에이전트가 "
+            "전담해 쇼핑몰의 총매출을 키웁니다. 요금은 발송 채널과 발송량에 따라 달라지며 도입 상담으로 안내됩니다. "
+            "메시온은 유니드컴즈가 운영합니다."
+        ),
+        "url": "https://app.mesion.ai/auth/login",
+        "brand": "Mesion",
+        "image_url": f"{SITE}/feed/images/mesion.png",
+        # 공개 가격 없음 → price 생략
+    },
+]
+
+
+def finalize(row):
+    return {**COMMON, **row}
+
+
+def main():
+    rows = [finalize(r) for r in keepgrow_rows()] + [finalize(r) for r in STATIC_ROWS]
+    ids = [r["item_id"] for r in rows]
+    assert len(ids) == len(set(ids)), "item_id 중복"
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUT.open("w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    no_price = sum("price" not in r for r in rows)
+    print(f"{len(rows)}행 저장(가격 없는 행 {no_price}): {OUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
