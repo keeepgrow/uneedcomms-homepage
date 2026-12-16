@@ -14,6 +14,7 @@ import gzip
 import html
 import json
 import re
+import shutil
 import urllib.request
 from pathlib import Path
 
@@ -22,6 +23,9 @@ OUT = ROOT / "public" / "feed" / "products.jsonl"
 # Business Hub 등록용. 압축하지 않은 .jsonl은 받지 않으므로 같은 내용을 gzip으로 압축해 함께 만든다.
 OUT_GZ = OUT.with_name(OUT.name + ".gz")
 SITE = "https://www.uneedcomms.com"
+# 이동 페이지 폴더. Business Hub는 프로필에 인증된 도메인(uneedcomms.com)의 상품 주소만 받는다.
+# 실제 상품 페이지는 다른 도메인에 있으므로, 상품 주소마다 /go/<이름>/ 정적 페이지를 만들어 그쪽으로 넘긴다.
+GO_DIR = ROOT / "public" / "go"
 UA = {"User-Agent": "Mozilla/5.0 (uneedcomms-product-feed)"}
 
 COMMON = {
@@ -314,8 +318,66 @@ def finalize(row):
     return row
 
 
+def go_slug(url):
+    """실제 상품 주소 → 이동 페이지 이름. 새 도메인이 생기면 여기에 규칙을 추가한다."""
+    m = re.fullmatch(r"https://app\.keepgrow\.com/products/process-templates/(\d+)", url)
+    if m:
+        return f"keepgrow-{m.group(1)}"
+    static = {"https://decageo.ai/pricing": "decageo", "https://modoai.io/": "modoai"}
+    if url in static:
+        return static[url]
+    raise ValueError(f"이동 페이지 이름 규칙이 없는 주소: {url}")
+
+
+GO_PAGE = """<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="{target}">
+<meta http-equiv="refresh" content="0; url={target}">
+<script>location.replace({target_js});</script>
+</head>
+<body>
+<p><a href="{target}">{title}</a></p>
+</body>
+</html>
+"""
+
+
+def write_go_pages(rows):
+    """행의 url을 이동 페이지 주소로 바꾸고, 이동 페이지(정적 HTML)를 새로 만든다.
+
+    GitHub Pages는 서버 리다이렉트(301)를 지원하지 않아 meta refresh와 스크립트로 넘긴다.
+    """
+    if GO_DIR.exists():
+        shutil.rmtree(GO_DIR)  # 판매가 끝난 상품의 페이지가 남지 않게 매번 새로 만든다
+    targets = {}
+    for row in rows:
+        target = row["url"]
+        slug = go_slug(target)
+        if slug not in targets:
+            targets[slug] = target
+            page = GO_DIR / slug / "index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                GO_PAGE.format(
+                    lang="ko" if "keepgrow" in slug else "en",
+                    title=html.escape(row["title"]),
+                    target=html.escape(target, quote=True),
+                    target_js=json.dumps(target).replace("<", "\\u003c"),
+                ),
+                encoding="utf-8",
+            )
+        assert targets[slug] == target, f"이동 페이지 이름 충돌: {slug}"
+        row["url"] = f"{SITE}/go/{slug}/"
+    return len(targets)
+
+
 def main():
     rows = [finalize(r) for r in keepgrow_rows()] + [finalize(r) for r in STATIC_ROWS]
+    go_count = write_go_pages(rows)
     ids = [r["item_id"] for r in rows]
     assert len(ids) == len(set(ids)), "item_id 중복"
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -324,7 +386,7 @@ def main():
     # mtime=0: 내용이 같으면 압축 파일도 같은 바이트가 되어 git에 불필요한 변경이 생기지 않는다.
     OUT_GZ.write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
     assert all(r.get("price") for r in rows), "price 없는 행이 있다(필수 필드)"
-    print(f"{len(rows)}행 저장: {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)}")
+    print(f"{len(rows)}행 저장: {OUT.relative_to(ROOT)}, {OUT_GZ.relative_to(ROOT)} / 이동 페이지 {go_count}개: {GO_DIR.relative_to(ROOT)}/")
 
 
 if __name__ == "__main__":
