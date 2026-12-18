@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { buildJsonLd } from './seo/jsonld.js'
+import { buildLlmsTxt, buildRss } from './seo/feeds.js'
 
 // url 예: '/about/', '/en/newsroom/'
 export function render(url) {
@@ -17,4 +18,4 @@ export function render(url) {
   )
 }
 
-export { buildJsonLd }
+export { buildJsonLd, buildLlmsTxt, buildRss }

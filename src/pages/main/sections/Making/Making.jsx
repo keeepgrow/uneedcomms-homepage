@@ -32,7 +32,14 @@ export default function Making() {
               )}
             </p>
 
-            <img className={styles.wave} src={wave} alt="" aria-hidden="true" />
+            <img
+              className={styles.wave}
+              src={wave}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
 
             <span className={styles.annoLine} aria-hidden="true" />
             <span className={styles.annoDot} aria-hidden="true" />
@@ -53,14 +60,14 @@ export default function Making() {
             <div className={styles.sphere} aria-hidden="true">
               <div className={styles.sphereRot}>
                 <div className={styles.sphereBox}>
-                  <img className={styles.sphereImg} src={sphere} alt="" />
+                  <img className={styles.sphereImg} src={sphere} alt="" loading="lazy" decoding="async" />
                 </div>
               </div>
             </div>
 
             {/* 플라이휠 다이어그램 */}
             <div className={styles.diagram} aria-hidden="true">
-              <img className={styles.diagramSvg} src={diagram} alt="" />
+              <img className={styles.diagramSvg} src={diagram} alt="" loading="lazy" decoding="async" />
               <span className={`${styles.fwLabel} ${styles.fwCenter}`}>UNEEDCOMMS</span>
               {FW_LABELS.map((l) => (
                 <span key={l.text} className={styles.fwLabel} style={l.style}>
