@@ -99,7 +99,9 @@ export default function NewsroomPage() {
                       <span className={styles.source}>
                         {lang === 'en' && item.sourceEn ? item.sourceEn : item.source}
                       </span>
-                      <span className={styles.date}>{item.date}</span>
+                      <time className={styles.date} dateTime={item.date}>
+                        {item.date}
+                      </time>
                     </div>
                     <p className={styles.headline}>
                       {lang === 'en' && item.titleEn ? item.titleEn : item.title}
@@ -140,13 +142,16 @@ export default function NewsroomPage() {
                   {lang === 'en' ? `Total ${TOTAL} articles` : `총 ${TOTAL}개의 기사`}
                 </span>
               </div>
-              <nav className={styles.pager} aria-label="뉴스룸 페이지 이동">
+              <nav
+                className={styles.pager}
+                aria-label={lang === 'en' ? 'Newsroom pages' : '뉴스룸 페이지 이동'}
+              >
                 <button
                   type="button"
                   className={styles.pageBtn}
                   onClick={() => goto(page - 1)}
                   disabled={page === 1}
-                  aria-label="이전 페이지"
+                  aria-label={lang === 'en' ? 'Previous page' : '이전 페이지'}
                 >
                   <DotArrow dir="left" />
                 </button>
@@ -155,7 +160,7 @@ export default function NewsroomPage() {
                   className={styles.pageBtn}
                   onClick={() => goto(page + 1)}
                   disabled={page === totalPages}
-                  aria-label="다음 페이지"
+                  aria-label={lang === 'en' ? 'Next page' : '다음 페이지'}
                 >
                   <DotArrow dir="right" />
                 </button>

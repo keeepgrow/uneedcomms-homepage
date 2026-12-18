@@ -4,7 +4,7 @@ import { useLang } from '../../../../i18n/LanguageContext.jsx'
 import styles from './Products.module.css'
 
 export default function Products() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [activeId, setActiveId] = useState(products[0].id)
 
   return (
@@ -37,7 +37,7 @@ export default function Products() {
                 <div className={styles.panelWrap} aria-hidden={!active}>
                   <div className={styles.panelClip}>
                     <div className={styles.panel}>
-                      <img className={styles.logo} src={p.logo} alt={`${p.name} 로고`} />
+                      <img className={styles.logo} src={p.logo} alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
                       <p className={styles.tagline}>{t(p.tagline)}</p>
                       <p className={styles.desc}>{t(p.description)}</p>
                       <a

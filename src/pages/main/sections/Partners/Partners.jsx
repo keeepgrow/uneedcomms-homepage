@@ -5,7 +5,7 @@ import { useLang } from '../../../../i18n/LanguageContext.jsx'
 import styles from './Partners.module.css'
 
 export default function Partners() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? partners : partners.slice(0, PARTNERS_VISIBLE)
   const hasMore = partners.length > PARTNERS_VISIBLE
@@ -32,7 +32,7 @@ export default function Partners() {
                 }
               >
                 <div className={styles.logoArea}>
-                  <img className={styles.logo} src={p.logo} alt={`${p.name} 로고`} />
+                  <img className={styles.logo} src={p.logo} alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
                 </div>
                 <div className={styles.meta}>
                   <span className={styles.name}>{t(p.name)}</span>
