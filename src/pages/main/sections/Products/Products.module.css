@@ -47,6 +47,12 @@
   border-bottom: none;
 }
 
+/* 제품명 제목(h3) — 버튼을 감싸기만 하고 모양은 버튼(.head)과 이름(.name)이 정한다 */
+.heading {
+  margin: 0;
+  font: inherit;
+}
+
 .head {
   width: 100%;
   display: flex;

@@ -103,7 +103,7 @@
 .info {
   font-size: 13px;
   line-height: 1.7;
-  color: var(--color-gray-05);
+  color: var(--color-gray-04); /* 검은 배경 위 대비 4.5:1 이상 */
 }
 
 .legal {

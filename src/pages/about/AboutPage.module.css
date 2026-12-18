@@ -268,7 +268,7 @@
   padding: 40px;
   font-size: 18px;
   line-height: 1.6;
-  color: var(--color-gray-04);
+  color: var(--color-gray-05); /* 흰 배경 위 대비 4.5:1 이상 */
 }
 
 /* ── 8. 클로징 스테이트먼트 ─────────────────────── */

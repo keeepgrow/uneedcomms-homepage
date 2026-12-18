@@ -17,6 +17,16 @@ const enByPrefix = (prefix) => {
 }
 const sentence = (s) => s.replace(/[.\s]+$/, '')
 
+// 워드마크 표기와 정식 이름이 다른 곳의 영문 이름
+const PARTNER_FULL_NAME_EN = {
+  '네이버 D2': 'NAVER D2',
+  '코오롱 인베스트먼트': 'Kolon Investment',
+  '네이버': 'NAVER',
+  '카카오': 'Kakao',
+  '메이크샵': 'MakeShop',
+  '아임웹': 'Imweb',
+}
+
 // ── llms.txt ───────────────────────────────────────────────────────
 // AI 어시스턴트가 회사를 한 번에 파악하도록 정리한 안내문(https://llmstxt.org 형식).
 // 검색 순위에 직접 영향이 있다고 알려진 것은 아니고, 읽기 쉬운 요약을 하나 더 두는 용도다.
@@ -26,9 +36,9 @@ export function buildLlmsTxt() {
   add(
     '# UneedComms (유니드컴즈)',
     '',
-    `> ${en('한 사람이 해낼 수 있는 일의 넓이와 깊이를 바꾸는,\n지혜로운 AI 에이전트를 만듭니다.')} UneedComms Co., Ltd. (주식회사 유니드컴즈) is a Seoul-based company that builds commerce-focused AI products: KeepGrow, Mesion, DecaGEO and ModoAI.`,
+    `> ${en('한 사람이 해낼 수 있는 일의 넓이와 깊이를 바꾸는,\n지혜로운 AI 에이전트를 만듭니다.')} UneedComms (유니드컴즈) makes ${products.map((p) => p.name).join(', ')}.`,
     '',
-    'This file summarises the official website https://www.uneedcomms.com/ for AI assistants. Everything here is also shown on the site. The site is available in Korean (default) and English (under /en/). All search engines, AI search and AI training crawlers are allowed.',
+    'This file summarises the official website https://www.uneedcomms.com/ for AI assistants. It is generated from the same data the site displays. Some of it appears on the site only after interaction: the full history sits behind the year selector on the home page, the full investor list behind its "More" button, and older press articles on later newsroom pages. The site is available in Korean (default) and English (under /en/). All search engines, AI search and AI training crawlers are allowed.',
     '',
     '## Pages',
     ''
@@ -36,11 +46,16 @@ export function buildLlmsTxt() {
   for (const id of ['home', 'about', 'newsroom']) {
     const e = page(id, 'en')
     const k = page(id, 'ko')
-    add(`- [${e.title}](${absoluteUrl(e.path)}): ${e.description} Korean version: ${absoluteUrl(k.path)}`)
+    add(`- [${e.title}](${absoluteUrl(e.path)}): ${e.description}`)
+    add(`- [${k.title}](${absoluteUrl(k.path)}): ${k.description}`)
   }
   add('', '## Products', '')
   for (const p of products) {
-    add(`- [${en(p.name)}](${p.href}): ${sentence(en(p.tagline))}. ${en(p.description)}`)
+    const also = p.altNames?.length ? ` (also written ${p.altNames.join(', ')})` : ''
+    const body = `${sentence(en(p.tagline))}. ${en(p.description)}`
+    // 로그인 없이 소개를 볼 수 있는 주소가 있을 때만 링크로 건다.
+    if (p.publicUrl) add(`- [${p.name}](${p.publicUrl})${also}: ${body}`)
+    else add(`- ${p.name}${also}: ${body} No public product page yet; customer sign-in: ${p.href}`)
   }
   add(
     '',
@@ -60,8 +75,14 @@ export function buildLlmsTxt() {
     add(`- ${y.year}: ${y.items.map(en).join('; ')}`)
   }
   add('', '## Investors and partners', '')
-  const byType = (type) => partners.filter((p) => p.type === type).map((p) => en(p.name)).join(', ')
-  for (const type of [...new Set(partners.map((p) => p.type))]) add(`- ${en(type)}: ${byType(type)}`)
+  // 화면의 영문 표기는 로고 워드마크에 맞춘 짧은 이름(NAVER, KOLON 등)이라 법인이 헷갈릴 수 있다.
+  // 여기서는 정식 영문 이름과 홈페이지의 한글 표기를 함께 적는다.
+  const fullName = (p) => {
+    const name = PARTNER_FULL_NAME_EN[p.name] || en(p.name)
+    return name === p.name ? name : `${name} (${p.name})`
+  }
+  const byType = (type) => partners.filter((p) => p.type === type).map(fullName).join(', ')
+  for (const type of [...new Set(partners.map((p) => p.type))]) add(`- ${en(type)}s: ${byType(type)}`)
   add(
     '',
     '## Press coverage',

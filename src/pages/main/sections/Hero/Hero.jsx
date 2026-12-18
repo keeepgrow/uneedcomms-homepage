@@ -47,24 +47,52 @@ export default function Hero() {
   const fgRef = useRef(null)
   const videoRef = useRef(null)
 
-  // 하늘 영상(약 18MB)은 첫 화면을 그리는 데 필요하지 않다. 처음에는 정지 이미지(poster)만 보여 주고,
-  // 페이지 로딩이 끝난 뒤에 영상을 받아 재생한다. 데이터 절약 모드나 모션 최소화 설정이면 받지 않는다.
+  // 하늘 영상(약 3.4MB)은 첫 화면을 그리는 데 필요하지 않다. 처음에는 정지 이미지(poster)만 보여 주고,
+  // 페이지 로딩이 끝난 뒤에 영상을 받아 재생한다. 아래 경우에는 받지 않고 정지 이미지로 둔다.
+  //   - 데이터 절약 모드, 모션 최소화 설정
+  //   - 느린 회선(브라우저가 4g 미만이라고 알려 줄 때)
+  //   - 이 형식(WebM/VP9)을 재생하지 못하는 브라우저
+  // 재생 중에도 히어로가 화면 밖으로 나가거나 탭이 가려지면 멈춘다.
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    if (navigator.connection?.saveData) return
+    const conn = navigator.connection
+    if (conn?.saveData) return
+    if (conn?.effectiveType && conn.effectiveType !== '4g') return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!video.canPlayType?.('video/webm; codecs="vp9"')) return
+
     let idle = 0
+    let started = false
+    let onScreen = true
+    const sync = () => {
+      if (!started) return
+      if (onScreen && !document.hidden) video.play?.().catch(() => {})
+      else video.pause?.()
+    }
     const start = () => {
       idle = (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(() => {
         video.src = clouds
-        video.play?.().catch(() => {})
+        started = true
+        sync()
       })
     }
     if (document.readyState === 'complete') start()
     else window.addEventListener('load', start, { once: true })
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(([entry]) => {
+            onScreen = entry.isIntersecting
+            sync()
+          })
+        : null
+    io?.observe(video)
+    document.addEventListener('visibilitychange', sync)
     return () => {
       window.removeEventListener('load', start)
+      document.removeEventListener('visibilitychange', sync)
+      io?.disconnect()
       if (idle) (window.cancelIdleCallback || clearTimeout)(idle)
     }
   }, [])
@@ -139,7 +167,7 @@ export default function Hero() {
         {/* 전경(앞산) — 긴 하단(solid 검정)을 프레임 아래로 연장 렌더링해
             스크롤 시 하단 빈틈/띠 없이 검정으로 덮음 */}
         <div ref={fgRef} className={styles.fgWrap}>
-          <img className={styles.fgLayer} src={fg} alt="" />
+          <img className={styles.fgLayer} src={fg} alt="" decoding="async" />
         </div>
       </div>
 

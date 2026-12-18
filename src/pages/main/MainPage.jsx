@@ -12,8 +12,8 @@ export default function MainPage() {
   return (
     <>
       <Header />
-      <Hero />
-      <main>
+      <main id="main" tabIndex={-1}>
+        <Hero />
         <Reveal>
           <Products />
         </Reveal>

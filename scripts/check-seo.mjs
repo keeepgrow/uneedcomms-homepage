@@ -12,7 +12,9 @@
 //   5. robots.txt: 그룹 하나(User-agent: *), 전체 허용, Sitemap 선언
 //   6. sitemap.xml: 색인 대상 주소와 정확히 일치하고 모두 실제 파일이 있음
 //   7. 보호 자산(/go/*, /feed/*, /news.xml)이 빌드 과정에서 바뀌지 않음
-//   8. 부가 파일: llms.txt, rss.xml, site.webmanifest·아이콘, IndexNow 키 파일
+//   8. 부가 파일: llms.txt, rss.xml, site.webmanifest·아이콘(favicon.ico 포함), IndexNow 키 파일
+//   9. 리뷰 반영 사항: 제품 대표 주소가 로그인 화면이 아님, 제품 설명이 접근성 트리에서 숨지 않음,
+//      본문이 자바스크립트 없이도 보임, 건너뛰기 링크, 뉴스 목록의 언론사·날짜 표기
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -152,7 +154,9 @@ for (const page of PAGES.filter((p) => p.indexable)) {
   const html = read(rel)
 
   // hreflang: site.js 의 대응 주소와 같아야 하고, 상대 페이지도 이 페이지를 가리켜야 한다.
-  const found = tags(html, /<link\b[^>]*rel="alternate"[^>]*hreflang="[^"]*"[^>]*>/g).map((t) => ({
+  const found = tags(html, /<link\b[^>]*rel="alternate"[^>]*hreflang="[^"]*"[^>]*>/g)
+    .filter((t) => !/\btype=/.test(t)) // RSS 링크(type 이 있는 alternate)는 언어별 주소가 아니다
+    .map((t) => ({
     hreflang: attr(t, 'hreflang'),
     href: attr(t, 'href'),
   }))
@@ -199,6 +203,43 @@ for (const page of PAGES.filter((p) => p.indexable)) {
         if (flat.includes(banned)) fail(`${where}: JSON-LD 에 ${banned} 가 있습니다(화면에 없는 정보).`)
       }
       if (/"(logo|image|url)":"data:/.test(flat)) fail(`${where}: JSON-LD 에 data: 주소가 있습니다.`)
+
+      // 제품(Brand·Service)의 대표 주소는 로그인 없이 볼 수 있는 곳이어야 한다.
+      const brands = org?.brand || []
+      const services = graph.filter((n) => n['@type'] === 'Service')
+      if (brands.length < 1) fail(`${where}: Organization 에 brand 가 없습니다.`)
+      for (const node of [...brands, ...services]) {
+        if (!node['@id'] || !node.name) fail(`${where}: ${node['@type']} 에 @id 또는 name 이 없습니다.`)
+        if (node.url && /(\/auth\/|\/login|\/signin|\/sign-in|^https?:\/\/app\.)/i.test(node.url)) {
+          fail(`${where}: ${node.name} 의 url(${node.url})이 로그인·앱 화면입니다. 공개 소개 주소를 쓰거나 빼세요.`)
+        }
+      }
+      const brandNames = brands.map((b) => b.name)
+      if (new Set(brandNames).size !== brandNames.length) fail(`${where}: 같은 이름의 Brand 가 둘 이상입니다.`)
+      if (page.id === 'home' && services.length !== brands.length) {
+        fail(`${where}: 홈의 Service 수(${services.length})가 Brand 수(${brands.length})와 다릅니다.`)
+      }
+      for (const svc of services) {
+        if (svc.provider?.['@id'] !== ORG_ID) fail(`${where}: Service ${svc.name} 의 provider 가 회사가 아닙니다.`)
+      }
+      if ('sameAs' in (org || {}) && !Array.isArray(org.sameAs)) fail(`${where}: sameAs 는 배열이어야 합니다.`)
+
+      // 뉴스 목록: 다른 언론사의 기사이므로 항목마다 언론사와 날짜가 있어야 한다.
+      const list = graph.find((n) => n['@type'] === 'ItemList')
+      if (page.id === 'newsroom') {
+        if (!list) fail(`${where}: 뉴스 목록(ItemList)이 없습니다.`)
+        else {
+          if (list.numberOfItems !== list.itemListElement.length) fail(`${where}: ItemList 의 numberOfItems 가 실제 항목 수와 다릅니다.`)
+          if (!list.description) fail(`${where}: ItemList 에 설명(전체 중 몇 건인지, 제3자 기사임)이 없습니다.`)
+          for (const li of list.itemListElement) {
+            const it = li.item || {}
+            if (!it.url || !it.name || !it.publisher?.name || !/^\d{4}-\d{2}-\d{2}$/.test(it.datePublished || '')) {
+              fail(`${where}: 뉴스 항목 ${li.position} 에 주소·제목·언론사·날짜 중 빠진 것이 있습니다.`)
+            }
+            if (/유니드컴즈|UneedComms/i.test(it.publisher?.name || '')) fail(`${where}: 뉴스 항목 ${li.position} 의 발행자가 유니드컴즈로 돼 있습니다.`)
+          }
+        }
+      }
     } catch (e) {
       fail(`${where}: JSON-LD 가 올바른 JSON 이 아닙니다(${e.message}).`)
     }
@@ -210,6 +251,31 @@ for (const page of PAGES.filter((p) => p.indexable)) {
   const text = stripTags(body)
   const h1 = body.match(/<h1\b/g) || []
   if (text.length < 300) fail(`${where}: 본문이 HTML 에 없습니다(글자 수 ${text.length}).`)
+  // h1 은 <main> 안에 있어야 하고, 본문으로 건너뛰는 링크와 그 대상이 있어야 한다.
+  const mainStart = body.search(/<main\b/)
+  if (mainStart === -1 || body.indexOf('<h1') < mainStart) fail(`${where}: <h1> 이 <main> 밖에 있습니다.`)
+  if (!/<a\b[^>]*class="skip-link"[^>]*href="#main"/.test(body)) fail(`${where}: 본문으로 건너뛰기 링크가 없습니다.`)
+  if (!/<main\b[^>]*id="main"/.test(body)) fail(`${where}: <main id="main"> 이 없습니다.`)
+  // 같은 id 가 두 번 나오면 안 된다(로고 clipPath 등).
+  const ids = [...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i)
+  if (dup.length) fail(`${where}: 중복된 id 가 있습니다(${[...new Set(dup)].join(', ')}).`)
+  // 홈: 제품 설명 패널을 aria-hidden 으로 숨기면 안 된다(스크린리더·AI 가 설명을 못 읽는다).
+  if (page.id === 'home') {
+    const panels = body.match(/<div\b[^>]*id="product-panel-[^"]*"[^>]*>/g) || []
+    if (panels.length < 1) fail(`${where}: 제품 패널을 찾지 못했습니다.`)
+    for (const tag of panels) {
+      if (/aria-hidden="true"/.test(tag)) fail(`${where}: 제품 패널이 aria-hidden 으로 숨어 있습니다.`)
+    }
+    if (/<a\b[^>]*tabindex="-1"[^>]*target="_blank"/.test(body)) fail(`${where}: 제품 링크에 tabindex="-1" 이 있습니다.`)
+    if (!/<h3\b[^>]*><button\b/.test(body)) fail(`${where}: 제품명이 제목(h3)으로 돼 있지 않습니다.`)
+    if (!/<link rel="preload" as="image"[^>]*fetchpriority="high"/.test(html)) fail(`${where}: 히어로 정지 이미지 preload 가 없습니다.`)
+    if (/<video\b[^>]*\ssrc=/.test(body)) fail(`${where}: 히어로 영상에 src 가 미리 들어 있습니다(바로 내려받게 됨).`)
+  }
+  // 영문 페이지의 RSS 링크는 한국어 피드임을 밝혀야 한다.
+  if (page.lang === 'en' && !/<link rel="alternate" type="application\/rss\+xml"[^>]*hreflang="ko"/.test(html)) {
+    fail(`${where}: 영문 페이지의 RSS 링크에 hreflang="ko" 표기가 없습니다.`)
+  }
   if (h1.length !== 1) fail(`${where}: <h1> 이 ${h1.length}개입니다(1개여야 함).`)
   if (!/<main\b/.test(body)) fail(`${where}: <main> 이 없습니다.`)
   const hangul = (text.match(/[가-힣]/g) || []).length
@@ -236,6 +302,8 @@ if (!existsSync(resolve(dist, '404.html'))) {
   const head = checkHead(html, '404.html')
   checkVerification(html, '404.html')
   if (!/\bnoindex\b/.test(head.robots)) fail('404.html: noindex 가 없습니다.')
+  if (!/Page not found/.test(head.title) || !/찾을 수 없습니다/.test(head.title)) fail('404.html: 제목이 한·영 병기가 아닙니다.')
+  if (!/<div id="root" data-fallback="404">[\s\S]*lang="ko"[\s\S]*lang="en"/.test(html)) fail('404.html: 한·영 병기 안내문이 없습니다.')
   if (head.canonicals.length) fail('404.html: canonical 이 있으면 안 됩니다.')
 }
 
@@ -364,8 +432,25 @@ if (!existsSync(resolve(dist, 'site.webmanifest'))) {
     fail(`site.webmanifest: 올바른 JSON 이 아닙니다(${e.message}).`)
   }
 }
-for (const file of ['apple-touch-icon.png', 'favicon.svg']) {
+for (const file of ['apple-touch-icon.png', 'favicon.svg', 'favicon.ico']) {
   if (!existsSync(resolve(dist, file))) fail(`${file}: 파일이 없습니다.`)
+}
+
+// llms.txt 의 제품 링크도 로그인 화면이면 안 된다.
+if (existsSync(resolve(dist, 'llms.txt'))) {
+  const products = read('llms.txt').split('## Products')[1]?.split('\n## ')[0] || ''
+  for (const m of products.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) {
+    if (/(\/auth\/|\/login|^https?:\/\/app\.)/i.test(m[1])) fail(`llms.txt: 제품 링크 ${m[1]} 가 로그인·앱 화면입니다.`)
+  }
+}
+
+// CSS: 스크롤 등장 효과(.reveal)의 기본 상태가 투명이면 자바스크립트가 실패할 때 본문이 안 보인다.
+const cssDir = resolve(dist, 'assets')
+for (const name of existsSync(cssDir) ? readdirSync(cssDir).filter((n) => n.endsWith('.css')) : []) {
+  const css = readFileSync(resolve(cssDir, name), 'utf8')
+  const m = css.match(/\._reveal_[\w-]+\{([^}]*)\}/)
+  if (!m) fail(`assets/${name}: .reveal 규칙을 찾지 못했습니다.`)
+  else if (/opacity:0(?![.\d])/.test(m[1])) fail(`assets/${name}: .reveal 의 기본 상태가 투명(opacity:0)입니다.`)
 }
 
 // IndexNow 키 파일: 이름과 내용이 같은 32자리 16진수 키가 정확히 하나 있어야 한다.

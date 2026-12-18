@@ -25,16 +25,28 @@ export default function Products() {
                 key={p.id}
                 className={`${styles.item} ${active ? styles.itemActive : ''}`}
               >
-                <button
-                  type="button"
-                  className={styles.head}
-                  aria-expanded={active}
-                  onClick={() => setActiveId(active ? null : p.id)}
-                >
-                  <span className={styles.name}>{t(p.name)}</span>
-                </button>
+                <h3 className={styles.heading}>
+                  <button
+                    type="button"
+                    className={styles.head}
+                    aria-expanded={active}
+                    aria-controls={`product-panel-${p.id}`}
+                    onClick={() => setActiveId(active ? null : p.id)}
+                  >
+                    <span className={styles.name}>{t(p.name)}</span>
+                  </button>
+                </h3>
 
-                <div className={styles.panelWrap} aria-hidden={!active}>
+                {/* 접힌 패널도 내용은 HTML 과 접근성 트리에 그대로 둔다(aria-hidden 을 쓰지 않는다).
+                    화면에서는 높이 0 으로 접혀 있을 뿐이라, 스크린리더·검색엔진·AI 는 네 제품의 설명을
+                    모두 읽는다. 키보드로 접힌 패널의 링크에 닿으면 그 패널을 펼친다. */}
+                <div
+                  className={styles.panelWrap}
+                  id={`product-panel-${p.id}`}
+                  role="region"
+                  aria-label={t(p.name)}
+                  onFocus={() => setActiveId(p.id)}
+                >
                   <div className={styles.panelClip}>
                     <div className={styles.panel}>
                       <img
@@ -42,6 +54,7 @@ export default function Products() {
                         src={p.logo}
                         loading="lazy"
                         decoding="async"
+                        height="30"
                         alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
                       <p className={styles.tagline}>{t(p.tagline)}</p>
                       <p className={styles.desc}>{t(p.description)}</p>
@@ -50,7 +63,9 @@ export default function Products() {
                         className={styles.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        tabIndex={active ? 0 : -1}
+                        aria-label={
+                          lang === 'en' ? `Visit site: ${t(p.name)}` : `바로가기: ${t(p.name)}`
+                        }
                       >
                         {t('바로가기')}
                       </a>

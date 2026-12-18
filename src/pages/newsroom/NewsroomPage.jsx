@@ -56,7 +56,7 @@ export default function NewsroomPage() {
   return (
     <>
       <Header bordered />
-      <main className={styles.page}>
+      <main id="main" tabIndex={-1} className={styles.page}>
         <section className={styles.section} id="newsroom">
           <div className="container">
             <p className={styles.tag}>{/* {t('// 기사 및 보도자료')} */}</p>

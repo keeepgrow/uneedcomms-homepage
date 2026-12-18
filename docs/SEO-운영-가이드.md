@@ -46,6 +46,9 @@
 
 - `window`, `document`, `localStorage`, `navigator` 는 `useEffect` 안이나 이벤트 핸들러에서만 쓰세요. 컴포넌트 본문에서 바로 쓰면 빌드가 실패합니다.
 - 처음 그릴 때 `Date.now()`, `Math.random()`, 화면 크기에 따라 내용이 달라지면 안 됩니다. 필요하면 `useEffect` 에서 상태를 바꾸세요.
+- **자바스크립트가 없어도 본문이 보여야 합니다.** 스크롤 등장 효과(`Reveal`)의 기본 상태는 "보임"이고, 브라우저에서 관찰이 시작된 뒤에만 숨겼다 나타냅니다. 기본 상태를 `opacity: 0` 으로 바꾸면 검사에서 실패합니다.
+- 내용을 `aria-hidden` 으로 숨기지 마세요(장식 이미지는 예외). 접힌 아코디언 패널도 내용은 HTML 과 접근성 트리에 그대로 둡니다.
+- 히어로 하늘 영상(`src/assets/hero-v2/clouds.webm`)은 VP9 로 다시 인코딩한 약 3.4MB 파일입니다. 교체할 때도 수 MB 이하로 맞춰 주세요(예: `ffmpeg -i 원본 -c:v libvpx-vp9 -b:v 0 -crf 38 -an clouds.webm`).
 
 ## 4. 자주 하는 작업
 
@@ -68,7 +71,10 @@
 `src/seo/jsonld.js`. **화면에 보이는 사실만** 넣습니다.
 
 - 넣지 않는 것: 평점·리뷰·가격(화면에 없음), `SoftwareApplication`(가격·평점 없이는 경고만 생김), FAQ, 뉴스룸 기사에 `NewsArticle`(다른 언론사의 글).
-- 제품 4종은 회사(Organization)의 `brand` 로 연결돼 있습니다. 제품을 추가하면 `src/data/products.js` 만 고치면 됩니다.
+- 제품 4종은 회사(Organization)의 `brand` 로 연결돼 있고, 홈에서는 `Service` 로도 적습니다. 제품을 추가하면 `src/data/products.js` 만 고치면 됩니다.
+- 제품 이름은 `name`(공식 표기) 하나로 통일하고, 한글 이름 같은 다른 표기는 `altNames` 에 넣습니다.
+- 제품의 대표 주소는 `publicUrl` 입니다. **로그인 없이 소개를 볼 수 있는 주소만** 넣으세요. 로그인 화면이나 `app.` 주소를 넣으면 검사에서 실패합니다. 공개 소개 페이지가 없으면 `null` 로 둡니다(현재 Mesion). 소개 페이지가 생기면 `publicUrl` 과 `href` 를 그 주소로 바꾸세요.
+- 뉴스룸 목록(ItemList)은 항목마다 언론사와 날짜를 붙입니다. 다른 언론사의 기사가 유니드컴즈의 발표문으로 읽히지 않게 하기 위해서입니다.
 - 공식 SNS·채널이 생기면 Organization 에 `sameAs` 로 추가하세요(홈페이지에 실제로 링크된 것만).
 
 ## 5. 검사 (`npm run check:seo`)

@@ -1,18 +1,21 @@
+/* 기본은 보임 — 자바스크립트 없이도 본문이 보인다 */
 .reveal {
-  opacity: 0;
-  transform: translateY(36px);
+  opacity: 1;
+  transform: none;
   transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, transform;
 }
 
-.in {
-  opacity: 1;
-  transform: none;
+/* 화면 밖으로 나간 섹션(관찰이 시작된 뒤에만 붙는다) */
+.out {
+  opacity: 0;
+  transform: translateY(36px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .reveal,
+  .out {
     opacity: 1;
     transform: none;
     transition: none;

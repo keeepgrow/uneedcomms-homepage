@@ -26,7 +26,10 @@ function setCanonical(href) {
 }
 
 function setAlternates(alternates) {
-  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove())
+  // RSS 링크(type 이 있는 alternate)는 건드리지 않는다.
+  document.head
+    .querySelectorAll('link[rel="alternate"][hreflang]:not([type])')
+    .forEach((el) => el.remove())
   for (const alt of alternates) {
     const el = document.createElement('link')
     el.setAttribute('rel', 'alternate')
