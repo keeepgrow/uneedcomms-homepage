@@ -124,7 +124,7 @@ export default function Hero() {
           />
         </h1>
 
-        <Link to="/about" className={styles.cta}>
+        <Link to="/about/" className={styles.cta}>
           {t('더 알아보기')}
           <DotArrow dir="right" />
         </Link>

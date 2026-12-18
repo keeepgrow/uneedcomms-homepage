@@ -3,20 +3,25 @@ import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-route
 import MainPage from './pages/main/MainPage.jsx'
 import AboutPage from './pages/about/AboutPage.jsx'
 import NewsroomPage from './pages/newsroom/NewsroomPage.jsx'
+import NotFoundPage from './pages/notfound/NotFoundPage.jsx'
 import { useLang } from './i18n/LanguageContext.jsx'
+import { normalizePath } from './seo/site.js'
+import { useDocumentHead } from './seo/useDocumentHead.js'
 
-// 라이트 테마(흰 배경) 서브페이지 — 오버스크롤 영역도 흰색이어야 함
-const LIGHT_ROUTES = ['/about', '/newsroom']
+// 다크 테마(검은 배경)는 홈뿐이다. 나머지(회사소개·뉴스룸·없는 주소 화면)는
+// 라이트 테마(흰 배경)라 오버스크롤 영역도 흰색이어야 함
+const DARK_ROUTES = ['/', '/en/']
 
 // 라우트 이동 시: 해시가 있으면 해당 섹션으로, 없으면 최상단으로
 function ScrollManager() {
   const { pathname, hash } = useLocation()
+  useDocumentHead()
 
   // 페이지 배경(고무줄 오버스크롤 시 상단에 노출되는 색)을 라우트에 맞춤
   useEffect(() => {
-    document.body.style.background = LIGHT_ROUTES.includes(pathname)
-      ? 'var(--color-white)'
-      : ''
+    document.body.style.background = DARK_ROUTES.includes(normalizePath(pathname))
+      ? ''
+      : 'var(--color-white)'
     // 메인 라우트 표시 — 고무줄 제거는 CSS에서 '데스크탑(비터치)'에만 적용
     // (터치기기는 당겨서 새로고침을 위해 기본 동작 유지)
     document.documentElement.classList.toggle('main-route', pathname === '/')
@@ -55,6 +60,8 @@ export default function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/newsroom" element={<NewsroomPage />} />
         <Route path="/en" element={<EnglishEntry />} />
+        {/* 없는 주소 — GitHub Pages 가 404 상태로 404.html 을 내려주면 이 화면이 뜬다 */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   )

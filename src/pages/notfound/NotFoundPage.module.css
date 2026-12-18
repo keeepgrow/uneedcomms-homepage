@@ -1,0 +1,63 @@
+/* 없는 주소 화면 — 뉴스룸·회사소개와 같은 라이트 테마 */
+.page {
+  background: var(--color-white);
+  color: var(--color-ink);
+  min-height: 70vh;
+}
+
+.inner {
+  /* 고정 헤더(126px) 아래로 콘텐츠가 들어가지 않도록 */
+  padding-top: calc(var(--header-h) + 60px);
+  padding-bottom: 120px;
+}
+
+.code {
+  font-size: 20px;
+  line-height: 1.5;
+  color: #000000;
+}
+
+.title {
+  margin-top: 24px;
+  font-size: 56px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.desc {
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--color-gray-05);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.link {
+  padding: 12px 24px;
+  border: 1px solid var(--color-ink);
+  border-radius: 999px;
+  font-size: 16px;
+  color: var(--color-ink);
+  transition: background 0.2s, color 0.2s;
+}
+
+.link:hover {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: 32px;
+  }
+  .desc {
+    font-size: 16px;
+  }
+}

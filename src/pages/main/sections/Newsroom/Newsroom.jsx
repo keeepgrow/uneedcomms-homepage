@@ -47,7 +47,7 @@ export default function Newsroom() {
           </ul>
 
           <div className={styles.moreWrap}>
-            <Link to="/newsroom" className={styles.more}>
+            <Link to="/newsroom/" className={styles.more}>
               {t('전체보기')}
               <DotArrow dir="right" />
             </Link>
