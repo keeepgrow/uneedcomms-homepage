@@ -30,7 +30,7 @@ function organization(lang) {
     legalName: tr(lang, '(주) 유니드컴즈'),
     alternateName: en ? ['UNEEDCOMMS', '유니드컴즈'] : ['UNEEDCOMMS', 'UneedComms'],
     url: `${SITE_ORIGIN}/`,
-    logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/favicon.svg` },
+    logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/icon-512.png`, width: 512, height: 512 },
     image: headOf(PAGES.find((p) => p.id === 'home' && p.lang === lang)).ogImage,
     slogan: en ? 'Beyond Knowledge, Toward Wisdom' : '지식을 넘어, 지혜로',
     description: tr(

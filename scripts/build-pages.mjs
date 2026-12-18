@@ -7,6 +7,8 @@
 //   dist/en/index.html, en/about/, en/newsroom/ 영어 3개 주소
 //   dist/404.html                               없는 주소용(noindex, 본문은 브라우저에서 그림)
 //   dist/sitemap.xml                            색인 대상 주소 목록(+언어별 대응 주소)
+//   dist/llms.txt                               AI 어시스턴트용 회사 요약
+//   dist/rss.xml                                뉴스룸 기사 목록(RSS)
 //
 // 각 페이지에는 head(제목·설명·canonical·hreflang·JSON-LD)와 함께 본문 HTML 이 미리 들어간다.
 // 자바스크립트를 실행하지 않는 검색엔진·AI 크롤러도 내용을 읽을 수 있고,
@@ -38,7 +40,7 @@ if (!template.includes(ROOT_EMPTY)) {
 
 // 본문을 그리는 번들(2단계 산출물). 제품·뉴스 데이터와 번역이 이 안에 들어 있다.
 const ssrEntry = resolve(root, 'dist-ssr/entry-server.js')
-const { render, buildJsonLd } = await import(pathToFileURL(ssrEntry).href)
+const { render, buildJsonLd, buildLlmsTxt, buildRss } = await import(pathToFileURL(ssrEntry).href)
 
 function pageHtml(page, { body = true } = {}) {
   const head = headOf(page)
@@ -93,3 +95,7 @@ write(
   'sitemap.xml',
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`
 )
+
+// AI 어시스턴트용 요약과 뉴스룸 RSS — 화면과 같은 데이터에서 만든다(src/seo/feeds.js).
+write('llms.txt', buildLlmsTxt())
+write('rss.xml', buildRss())

@@ -32,7 +32,12 @@ export default function Partners() {
                 }
               >
                 <div className={styles.logoArea}>
-                  <img className={styles.logo} src={p.logo} alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
+                  <img
+                    className={styles.logo}
+                    src={p.logo}
+                    loading="lazy"
+                    decoding="async"
+                    alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
                 </div>
                 <div className={styles.meta}>
                   <span className={styles.name}>{t(p.name)}</span>

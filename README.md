@@ -34,18 +34,37 @@ npm run dev      # 개발 서버 실행
 기타 명령:
 
 ```bash
-npm run build    # 프로덕션 빌드 (결과물: dist/)
-npm run preview  # 빌드 결과를 로컬에서 미리보기
+npm run build      # 프로덕션 빌드 (결과물: dist/) — 주소별 정적 페이지·sitemap·llms.txt·rss 까지 생성
+npm run check:seo  # 빌드 결과가 검색엔진·AI 크롤러 정책을 지키는지 검사
+npm run preview    # 빌드 결과를 로컬에서 미리보기
 ```
+
+---
+
+## 검색엔진·AI 크롤러 대응 (SEO/GEO)
+
+- 정책: **모든 검색엔진, AI 검색, AI 모델 학습 크롤러 전체 허용** (`public/robots.txt`).
+- 주소: 한국어 `/`, `/about/`, `/newsroom/` · 영어 `/en/`, `/en/about/`, `/en/newsroom/`. 끝 슬래시가 정본이고 **주소가 언어를 정합니다.**
+- 빌드 때 주소마다 본문이 들어 있는 HTML 을 미리 만듭니다. 자바스크립트를 실행하지 않는 크롤러도 내용을 읽습니다.
+- 제목·설명·주소 목록은 `src/seo/site.js` 한 곳에서 고칩니다.
+- PR 을 올리면 `PR check` 워크플로가 빌드와 `check:seo` 를 돌립니다. 통과해야 머지하세요(main 에 합쳐지면 곧바로 배포됩니다).
+
+자세한 내용과 페이지 추가 방법, 건드리면 안 되는 것은 [docs/SEO-운영-가이드.md](docs/SEO-운영-가이드.md) 를 보세요.
 
 ---
 
 ## 폴더 구조
 
 ```
+scripts/
+  build-pages.mjs          # 빌드 마지막 단계: 주소별 HTML·404·sitemap·llms.txt·rss 생성
+  check-seo.mjs            # 빌드 결과 SEO 검사 (npm run check:seo)
+  indexnow.mjs             # 배포 후 바뀐 주소를 Bing·Naver 등에 알림
 src/
-  App.jsx                  # 페이지 진입 (현재 Main 하나)
-  main.jsx
+  App.jsx                  # 라우트 (한국어 3개 + 영어 3개 + 없는 주소)
+  main.jsx                 # 브라우저 진입 (미리 그려진 HTML 에 hydrate)
+  entry-server.jsx         # 빌드 때 본문 HTML 을 그리는 진입
+  seo/                     # 주소·제목·설명(site.js), JSON-LD, llms.txt·RSS 내용
   pages/
     main/
       MainPage.jsx         # Main 페이지 조립

@@ -12,6 +12,7 @@
 //   5. robots.txt: 그룹 하나(User-agent: *), 전체 허용, Sitemap 선언
 //   6. sitemap.xml: 색인 대상 주소와 정확히 일치하고 모두 실제 파일이 있음
 //   7. 보호 자산(/go/*, /feed/*, /news.xml)이 빌드 과정에서 바뀌지 않음
+//   8. 부가 파일: llms.txt, rss.xml, site.webmanifest·아이콘, IndexNow 키 파일
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -315,6 +316,63 @@ if (!existsSync(resolve(dist, 'news.xml')) || sha(resolve(dist, 'news.xml')) !==
   fail('보호 자산: dist/news.xml 이 src/data/news.xml 과 다릅니다.')
 }
 
+// ── 8. 부가 파일 ───────────────────────────────────────────────────
+if (!existsSync(resolve(dist, 'llms.txt'))) {
+  fail('llms.txt: 파일이 없습니다.')
+} else {
+  const txt = read('llms.txt')
+  if (!txt.startsWith('# ')) fail('llms.txt: 첫 줄이 "# 제목" 이 아닙니다.')
+  for (const page of PAGES.filter((p) => p.indexable)) {
+    if (!txt.includes(absoluteUrl(page.path))) fail(`llms.txt: ${absoluteUrl(page.path)} 링크가 없습니다.`)
+  }
+  for (const m of txt.matchAll(/\]\((https:\/\/www\.uneedcomms\.com\/[^)]*)\)/g)) {
+    const rel = m[1].slice(SITE_ORIGIN.length + 1)
+    const file = rel === '' || rel.endsWith('/') ? `${rel}index.html` : rel
+    if (!existsSync(resolve(dist, file))) fail(`llms.txt: ${m[1]} 에 해당하는 파일이 없습니다.`)
+  }
+}
+
+if (!existsSync(resolve(dist, 'rss.xml'))) {
+  fail('rss.xml: 파일이 없습니다.')
+} else {
+  const rss = read('rss.xml')
+  const items = rss.match(/<item>/g) || []
+  if (!rss.startsWith('<?xml') || !/<rss version="2\.0"/.test(rss)) fail('rss.xml: RSS 2.0 형식이 아닙니다.')
+  if (items.length === 0) fail('rss.xml: 기사가 없습니다.')
+  if ((rss.match(/<\/item>/g) || []).length !== items.length) fail('rss.xml: item 태그 짝이 맞지 않습니다.')
+  if (/&(?!amp;|lt;|gt;|quot;|apos;|#)/.test(rss)) fail('rss.xml: 이스케이프되지 않은 & 가 있습니다.')
+  // 다른 언론사의 기사이므로 유니드컴즈를 글쓴이로 표시하지 않는다.
+  if (/<(author|dc:creator)>[^<]*(유니드컴즈|UneedComms)[^<]*</i.test(rss)) fail('rss.xml: 글쓴이가 유니드컴즈로 표시된 기사가 있습니다.')
+  for (const page of PAGES) {
+    const rel = `${page.path.slice(1)}index.html`
+    if (existsSync(resolve(dist, rel)) && !/<link rel="alternate" type="application\/rss\+xml"[^>]*href="\/rss\.xml"/.test(read(rel))) {
+      fail(`${page.path}: RSS 링크(<link rel="alternate" type="application/rss+xml">)가 없습니다.`)
+    }
+  }
+}
+
+if (!existsSync(resolve(dist, 'site.webmanifest'))) {
+  fail('site.webmanifest: 파일이 없습니다.')
+} else {
+  try {
+    const manifest = JSON.parse(read('site.webmanifest'))
+    if (!manifest.name || !Array.isArray(manifest.icons) || !manifest.icons.length) fail('site.webmanifest: name 또는 icons 가 없습니다.')
+    for (const icon of manifest.icons || []) {
+      if (!existsSync(resolve(dist, icon.src.slice(1)))) fail(`site.webmanifest: 아이콘 ${icon.src} 파일이 없습니다.`)
+    }
+  } catch (e) {
+    fail(`site.webmanifest: 올바른 JSON 이 아닙니다(${e.message}).`)
+  }
+}
+for (const file of ['apple-touch-icon.png', 'favicon.svg']) {
+  if (!existsSync(resolve(dist, file))) fail(`${file}: 파일이 없습니다.`)
+}
+
+// IndexNow 키 파일: 이름과 내용이 같은 32자리 16진수 키가 정확히 하나 있어야 한다.
+const keyFiles = readdirSync(dist).filter((n) => /^[0-9a-f]{32}\.txt$/.test(n))
+if (keyFiles.length !== 1) fail(`IndexNow: 키 파일이 ${keyFiles.length}개입니다(1개여야 함).`)
+else if (read(keyFiles[0]).trim() !== keyFiles[0].replace('.txt', '')) fail('IndexNow: 키 파일의 내용이 파일 이름과 다릅니다.')
+
 // ── 결과 ───────────────────────────────────────────────────────────
 if (errors.length) {
   console.error(`check-seo: 실패 ${errors.length}건`)
@@ -322,5 +380,5 @@ if (errors.length) {
   process.exit(1)
 }
 console.log(
-  `check-seo: 통과 — 페이지 ${PAGES.length}개 + 404, robots.txt, sitemap.xml, 보호 자산 ${protectedCount}개`
+  `check-seo: 통과 — 페이지 ${PAGES.length}개 + 404, robots.txt, sitemap.xml, llms.txt, rss.xml, 매니페스트, 보호 자산 ${protectedCount}개`
 )

@@ -138,6 +138,7 @@ export default function AboutPage() {
             <div className={styles.spiritImgWrap}>
               <img
                 className={styles.spiritImg}
+                decoding="async"
                 src={spiritImg}
                 alt={
                   lang === 'en'
@@ -162,6 +163,8 @@ export default function AboutPage() {
             <div className={styles.diagramFrame}>
               <img
                 className={styles.diagramImg}
+                loading="lazy"
+                decoding="async"
                 src={lang === 'en' ? flywheelEnImg : flywheelImg}
                 alt={
                   lang === 'en'

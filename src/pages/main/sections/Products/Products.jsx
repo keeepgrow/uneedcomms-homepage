@@ -37,7 +37,12 @@ export default function Products() {
                 <div className={styles.panelWrap} aria-hidden={!active}>
                   <div className={styles.panelClip}>
                     <div className={styles.panel}>
-                      <img className={styles.logo} src={p.logo} alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
+                      <img
+                        className={styles.logo}
+                        src={p.logo}
+                        loading="lazy"
+                        decoding="async"
+                        alt={lang === 'en' ? `${t(p.name)} logo` : `${p.name} 로고`} />
                       <p className={styles.tagline}>{t(p.tagline)}</p>
                       <p className={styles.desc}>{t(p.description)}</p>
                       <a

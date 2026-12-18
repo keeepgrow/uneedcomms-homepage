@@ -45,6 +45,29 @@ export default function Hero() {
   const { t, lp } = useLang()
   const layerRefs = useRef([])
   const fgRef = useRef(null)
+  const videoRef = useRef(null)
+
+  // 하늘 영상(약 18MB)은 첫 화면을 그리는 데 필요하지 않다. 처음에는 정지 이미지(poster)만 보여 주고,
+  // 페이지 로딩이 끝난 뒤에 영상을 받아 재생한다. 데이터 절약 모드나 모션 최소화 설정이면 받지 않는다.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (navigator.connection?.saveData) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let idle = 0
+    const start = () => {
+      idle = (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(() => {
+        video.src = clouds
+        video.play?.().catch(() => {})
+      })
+    }
+    if (document.readyState === 'complete') start()
+    else window.addEventListener('load', start, { once: true })
+    return () => {
+      window.removeEventListener('load', start)
+      if (idle) (window.cancelIdleCallback || clearTimeout)(idle)
+    }
+  }, [])
 
   // 스크롤 패럴랙스 — 레이어별 서로 다른 속도로 지구 원근감(고저차) 연출
   useEffect(() => {
@@ -79,18 +102,20 @@ export default function Hero() {
       <div className={styles.bg} aria-hidden="true">
         {LAYERS.map((l, i) =>
           l.key === 'bg' ? (
-            // 배경(하늘) 영상 — 자동재생·루프·무음(모바일 자동재생 위해 muted+playsInline)
+            // 배경(하늘) 영상 — 루프·무음(모바일 자동재생 위해 muted+playsInline).
+            // src 는 로딩이 끝난 뒤 위의 effect 가 넣는다(그 전에는 poster 만 보임).
             <video
               key={l.key}
-              ref={(el) => (layerRefs.current[i] = el)}
+              ref={(el) => {
+                layerRefs.current[i] = el
+                videoRef.current = el
+              }}
               className={styles.layer}
-              src={l.src}
               poster={bg}
-              autoPlay
               loop
               muted
               playsInline
-              preload="auto"
+              preload="none"
             />
           ) : (
             <img
@@ -107,6 +132,7 @@ export default function Hero() {
               }`}
               src={l.src}
               alt=""
+              decoding="async"
             />
           )
         )}

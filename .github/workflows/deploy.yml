@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      changed_urls: ${{ steps.changed.outputs.urls }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +30,10 @@ jobs:
       - run: npm run build
       # 검색엔진·AI 크롤러 정책 검사 — 어긋나면 배포하지 않는다(scripts/check-seo.mjs)
       - run: npm run check:seo
+      # 지금 배포된 페이지와 달라진 주소만 골라 둔다(배포 뒤 IndexNow 제출용)
+      - id: changed
+        continue-on-error: true
+        run: node scripts/indexnow.mjs diff >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -42,3 +48,12 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # 바뀐 주소를 IndexNow 참여 검색엔진(Bing, Naver 등)에 알린다. 실패해도 배포는 성공으로 둔다.
+      - uses: actions/checkout@v4
+        if: needs.build.outputs.changed_urls != ''
+      - name: IndexNow 제출
+        if: needs.build.outputs.changed_urls != ''
+        continue-on-error: true
+        run: node scripts/indexnow.mjs submit
+        env:
+          INDEXNOW_URLS: ${{ needs.build.outputs.changed_urls }}

@@ -55,6 +55,8 @@ export default function Footer({ sitemap = true }) {
             className={styles.dots}
             src={dots}
             alt=""
+            loading="lazy"
+            decoding="async"
             aria-hidden="true"
           />
           <div className={`container ${styles.topInner}`}>
