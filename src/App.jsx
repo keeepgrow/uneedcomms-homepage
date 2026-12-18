@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import MainPage from './pages/main/MainPage.jsx'
 import AboutPage from './pages/about/AboutPage.jsx'
 import NewsroomPage from './pages/newsroom/NewsroomPage.jsx'
+import { useLang } from './i18n/LanguageContext.jsx'
 
 // 라이트 테마(흰 배경) 서브페이지 — 오버스크롤 영역도 흰색이어야 함
 const LIGHT_ROUTES = ['/about', '/newsroom']
@@ -35,6 +36,16 @@ function ScrollManager() {
   return null
 }
 
+// 영문 공유 주소(/en/) — 링크 미리보기는 빌드 때 만든 dist/en/index.html 의 영문 메타 태그가
+// 담당하고, 사람이 열면 언어를 영어로 맞춘 뒤 홈으로 보낸다.
+function EnglishEntry() {
+  const { setLang } = useLang()
+  useEffect(() => {
+    setLang('en')
+  }, [setLang])
+  return <Navigate to="/" replace />
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -43,6 +54,7 @@ export default function App() {
         <Route path="/" element={<MainPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/newsroom" element={<NewsroomPage />} />
+        <Route path="/en" element={<EnglishEntry />} />
       </Routes>
     </BrowserRouter>
   )

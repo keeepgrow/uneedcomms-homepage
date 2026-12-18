@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 // GitHub Pages는 SPA 라우트(/about, /newsroom)를 서버에서 알지 못해
@@ -37,9 +37,58 @@ function newsXmlDownload() {
   }
 }
 
+// 영문 링크 미리보기용 정적 진입 페이지(dist/en/index.html)를 만든다.
+// 언어 전환이 클라이언트 방식이라 크롤러(슬랙·카카오톡·페이스북 등)는 자바스크립트를
+// 실행하지 않고 index.html 의 한글 메타 태그만 읽는다. GitHub Pages 는 정적 호스팅이라
+// 요청 언어에 따라 응답을 바꿀 수도 없으므로, 영문 메타 태그를 담은 별도 주소(/en/)를 둔다.
+// 사람이 /en/ 을 열면 앱이 언어를 영어로 맞춘 뒤 홈('/')으로 보낸다(src/App.jsx 의 EnglishEntry).
+const EN_META = {
+  title: 'UneedComms',
+  description:
+    'We build wise AI agents that expand the breadth and depth of what one person can accomplish.',
+  url: 'https://www.uneedcomms.com/en/',
+  image: 'https://www.uneedcomms.com/og-image-en.png',
+}
+function englishOgPage() {
+  return {
+    name: 'english-og-page',
+    apply: 'build',
+    closeBundle() {
+      const dir = resolve(process.cwd(), 'dist')
+      let html = readFileSync(resolve(dir, 'index.html'), 'utf8')
+      // 치환 대상이 index.html 에서 사라지면 조용히 한글 태그가 남지 않도록 빌드를 실패시킨다.
+      const swap = (pattern, replacement) => {
+        if (!pattern.test(html)) throw new Error(`english-og-page: 치환 대상 없음 ${pattern}`)
+        html = html.replace(pattern, replacement)
+      }
+      const content = (attr, key, value) =>
+        swap(
+          new RegExp(`(<meta ${attr}="${key}" content=")[^"]*(")`),
+          (_m, head, tail) => head + value + tail
+        )
+      swap(/<html lang="ko">/, '<html lang="en">')
+      swap(/<title>[^<]*<\/title>/, `<title>${EN_META.title}</title>`)
+      content('name', 'description', EN_META.description)
+      content('property', 'og:site_name', EN_META.title)
+      content('property', 'og:url', EN_META.url)
+      content('property', 'og:title', EN_META.title)
+      content('property', 'og:description', EN_META.description)
+      content('property', 'og:image', EN_META.image)
+      content('property', 'og:image:alt', EN_META.description)
+      content('property', 'og:locale', 'en_US')
+      content('property', 'og:locale:alternate', 'ko_KR')
+      content('name', 'twitter:title', EN_META.title)
+      content('name', 'twitter:description', EN_META.description)
+      content('name', 'twitter:image', EN_META.image)
+      mkdirSync(resolve(dir, 'en'), { recursive: true })
+      writeFileSync(resolve(dir, 'en/index.html'), html)
+    },
+  }
+}
+
 // 로컬·배포 모두 루트('/')로 서빙. 라우팅·애셋 경로는 이 base를 따르므로
 // 서브경로 배포가 필요하면 이 값만 바꾸면 된다(소스에 경로 하드코딩 없음).
 export default defineConfig({
-  plugins: [react(), spaFallback(), newsXmlDownload()],
+  plugins: [react(), spaFallback(), newsXmlDownload(), englishOgPage()],
   base: '/',
 })
