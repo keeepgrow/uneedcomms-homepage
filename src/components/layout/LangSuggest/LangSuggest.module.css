@@ -33,8 +33,10 @@
 }
 
 .close {
-  width: 28px;
-  height: 28px;
+  /* 누르기 쉬운 크기(40px) */
+  width: 40px;
+  height: 40px;
+  margin: -6px -4px -6px -6px;
   border-radius: 50%;
   font-size: 18px;
   line-height: 1;

@@ -92,6 +92,10 @@ export const NOT_FOUND_PAGE = {
   indexable: false,
   title: '페이지를 찾을 수 없습니다 | 유니드컴즈',
   description: '요청하신 주소의 페이지를 찾을 수 없습니다.',
+  // 404.html 파일에만 쓰는 한·영 병기 제목(어느 언어 주소에서 뜰지 모른다)
+  staticTitle: '페이지를 찾을 수 없습니다 · Page not found | 유니드컴즈 UneedComms',
+  staticDescription:
+    '요청하신 주소의 페이지를 찾을 수 없습니다. The page you requested could not be found.',
 }
 const NOT_FOUND_PAGE_EN = {
   ...NOT_FOUND_PAGE,

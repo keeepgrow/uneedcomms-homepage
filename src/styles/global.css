@@ -67,3 +67,27 @@ h3 {
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
+
+/* 본문으로 건너뛰기 — 평소에는 화면 밖, 키보드 포커스가 오면 왼쪽 위에 나타난다 */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  padding: 12px 18px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  border: 2px solid var(--color-brand);
+  font-size: 15px;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* 건너뛰기 대상(main)은 포커스만 받고 테두리는 그리지 않는다 */
+main:focus {
+  outline: none;
+}

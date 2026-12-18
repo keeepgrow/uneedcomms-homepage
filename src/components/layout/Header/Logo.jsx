@@ -1,7 +1,11 @@
+import { useId } from 'react'
+
 // UneedComms 로고 (인라인 SVG)
 // 워드마크·아이콘 흰색부는 currentColor → color로 흰↔다크 전환.
 // 기본: 아이콘 일부 브랜드 블루(#312FD8) 유지. mono=true → 전체 currentColor(단색).
 export default function Logo({ className, mono = false }) {
+  // 헤더와 푸터에 로고가 두 번 들어가므로 clipPath id 를 인스턴스마다 다르게 만든다.
+  const clipId = `uc-logo-clip-${useId().replace(/:/g, '')}`
   const brand = mono ? 'currentColor' : '#312FD8'
   return (
     <svg
@@ -13,7 +17,7 @@ export default function Logo({ className, mono = false }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <g clipPath="url(#uc_logo_clip)">
+      <g clipPath={`url(#${clipId})`}>
         <path d="M6.82992 17.3103L13.3996 21.0585V17.3082L10.1147 15.4352C9.05821 14.8295 8.3495 13.7018 8.3495 12.4087V0L5.0625 1.87516V14.2796C5.0625 15.5748 5.77555 16.7046 6.83209 17.3082L6.82992 17.3103Z" fill="currentColor" />
         <path d="M5.05877 18.3199C4.00006 17.7141 3.287 16.5843 3.287 15.2913V2.8847L1.26524 4.0403C0.508703 4.47203 0 5.27966 0 6.20543V17.1664C0 18.4616 0.713054 19.5915 1.76959 20.195L9.63927 24.6842C10.0045 24.884 10.4219 25 10.8675 25C11.3132 25 11.7306 24.8862 12.0937 24.6864L14.1567 23.5093L5.0566 18.3177L5.05877 18.3199Z" fill="currentColor" />
         <path d="M18.4471 5.77321V19.6168C18.4471 20.5425 17.9362 21.348 17.1797 21.7797L19.9645 20.1881C21.0232 19.5824 21.7341 18.4526 21.7341 17.1595V3.90234L18.4471 5.77321Z" fill={brand} />
@@ -30,7 +34,7 @@ export default function Logo({ className, mono = false }) {
         <path d="M136.779 9.86719C135.646 9.86719 134.62 10.3183 133.874 11.0486C133.129 10.3183 132.103 9.86719 130.97 9.86719C128.692 9.86719 126.844 11.6929 126.844 13.944V19.49H129.287V13.7013C129.287 12.7841 130.039 12.0409 130.968 12.0409C131.896 12.0409 132.648 12.7841 132.648 13.7013V19.49H135.092V13.7013C135.092 12.7841 135.844 12.0409 136.772 12.0409C137.7 12.0409 138.453 12.7841 138.453 13.7013V19.49H140.896V13.944C140.896 11.6929 139.048 9.86719 136.77 9.86719H136.779Z" fill="currentColor" />
       </g>
       <defs>
-        <clipPath id="uc_logo_clip">
+        <clipPath id={clipId}>
           <rect width="150" height="25" fill="white" />
         </clipPath>
       </defs>

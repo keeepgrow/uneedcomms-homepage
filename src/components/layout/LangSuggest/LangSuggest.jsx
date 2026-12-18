@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LANG_STORAGE_KEY, useLang } from '../../../i18n/LanguageContext.jsx'
+import { LANG_STORAGE_KEY, isPlainClick, useLang } from '../../../i18n/LanguageContext.jsx'
 import styles from './LangSuggest.module.css'
 
 // 영어를 쓰는 방문자가 한국어 주소에 들어왔을 때 띄우는 작은 안내.
@@ -11,10 +11,11 @@ const DISMISS_KEY = 'uneed-lang-suggest-dismissed'
 
 function prefersEnglish() {
   try {
+    // 한 번 닫았으면 다시 띄우지 않는다(영어를 골랐던 사람이라도).
+    if (localStorage.getItem(DISMISS_KEY)) return false
     const stored = localStorage.getItem(LANG_STORAGE_KEY)
     if (stored === 'ko') return false
     if (stored === 'en') return true
-    if (localStorage.getItem(DISMISS_KEY)) return false
   } catch {
     /* ignore */
   }
@@ -51,13 +52,14 @@ export default function LangSuggest() {
   }
 
   return (
-    <aside className={styles.bar} lang="en" aria-label="Language suggestion">
+    <aside className={styles.bar} lang="en" role="status" aria-label="Language suggestion">
       <span className={styles.text}>This page is available in English.</span>
       <Link
         to={switchPath('en')}
         hrefLang="en"
         className={styles.go}
         onClick={(e) => {
+          if (!isPlainClick(e)) return
           e.preventDefault()
           setLang('en')
         }}

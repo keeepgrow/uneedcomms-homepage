@@ -106,7 +106,7 @@ export default function AboutPage() {
   return (
     <>
       <Header bordered />
-      <main className={styles.page}>
+      <main id="main" tabIndex={-1} className={styles.page}>
         {/* 1. 소개 / 미션 */}
         <section className={styles.intro} id="about">
           <div className="container">
@@ -138,6 +138,8 @@ export default function AboutPage() {
             <div className={styles.spiritImgWrap}>
               <img
                 className={styles.spiritImg}
+                width="1444"
+                height="940"
                 decoding="async"
                 src={spiritImg}
                 alt={
@@ -163,6 +165,8 @@ export default function AboutPage() {
             <div className={styles.diagramFrame}>
               <img
                 className={styles.diagramImg}
+                width="1312"
+                height="650"
                 loading="lazy"
                 decoding="async"
                 src={lang === 'en' ? flywheelEnImg : flywheelImg}

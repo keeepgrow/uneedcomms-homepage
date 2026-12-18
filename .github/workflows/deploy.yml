@@ -5,10 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# 권한은 잡마다 필요한 만큼만 준다(기본값: 없음).
+permissions: {}
 
 # 동시 배포 방지 (진행 중인 배포는 유지하고 대기 중인 잡만 취소)
 concurrency:
@@ -16,12 +14,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 저장소 코드와 의존성 스크립트를 실행하는 잡 — 읽기 권한만 갖는다(배포 권한 없음).
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       changed_urls: ${{ steps.changed.outputs.urls }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -34,26 +37,47 @@ jobs:
       - id: changed
         continue-on-error: true
         run: node scripts/indexnow.mjs diff >> "$GITHUB_OUTPUT"
-      - uses: actions/configure-pages@v5
+      - if: steps.changed.outcome == 'failure'
+        run: echo "::warning title=IndexNow::달라진 주소를 가려내지 못했습니다. 이번 배포는 검색엔진 알림(IndexNow)을 건너뜁니다."
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
+  # 배포만 하는 잡 — 저장소 코드를 실행하지 않는다.
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
-      # 바뀐 주소를 IndexNow 참여 검색엔진(Bing, Naver 등)에 알린다. 실패해도 배포는 성공으로 둔다.
+
+  # 바뀐 주소를 IndexNow 참여 검색엔진(Bing, Naver 등)에 알린다.
+  # 실패해도 배포는 성공으로 두되, 실행 화면에 경고를 남겨 알아챌 수 있게 한다.
+  indexnow:
+    needs: [build, deploy]
+    if: needs.build.outputs.changed_urls != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
       - uses: actions/checkout@v4
-        if: needs.build.outputs.changed_urls != ''
-      - name: IndexNow 제출
-        if: needs.build.outputs.changed_urls != ''
+        with:
+          persist-credentials: false
+      - id: submit
+        name: IndexNow 제출
         continue-on-error: true
         run: node scripts/indexnow.mjs submit
         env:
           INDEXNOW_URLS: ${{ needs.build.outputs.changed_urls }}
+      - if: steps.submit.outcome == 'failure'
+        run: |
+          echo "::warning title=IndexNow::바뀐 주소를 검색엔진에 알리지 못했습니다. 배포 자체는 성공했습니다. 'IndexNow 제출' 단계의 로그를 확인하세요."
+          echo "### IndexNow 제출 실패" >> "$GITHUB_STEP_SUMMARY"
+          echo "배포는 성공했지만 바뀐 주소를 검색엔진에 알리지 못했습니다." >> "$GITHUB_STEP_SUMMARY"

@@ -12,7 +12,7 @@ export default function NotFoundPage() {
   return (
     <>
       <Header bordered />
-      <main className={styles.page}>
+      <main id="main" tabIndex={-1} className={styles.page}>
         <div className={`container ${styles.inner}`}>
           <p className={styles.code}>// 404</p>
           <h1 className={styles.title}>

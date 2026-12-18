@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './Header.module.css'
 import Logo from './Logo.jsx'
-import { useLang } from '../../../i18n/LanguageContext.jsx'
+import { isPlainClick, useLang } from '../../../i18n/LanguageContext.jsx'
 
 const NAV = [
   { label: '홈', to: '/' },
@@ -44,6 +44,7 @@ export default function Header({ bordered = false }) {
       className={`${styles.langLink} ${lang === code ? styles.langActive : styles.langInactive}`}
       aria-current={lang === code ? 'true' : undefined}
       onClick={(e) => {
+        if (!isPlainClick(e)) return
         e.preventDefault()
         setLang(code)
       }}
@@ -92,6 +93,8 @@ export default function Header({ bordered = false }) {
   return (
     <header
       ref={headerRef}
+      // 스크롤로 헤더가 위로 숨어 있을 때 키보드 포커스가 들어오면 다시 보여 준다
+      onFocus={() => setHidden(false)}
       className={`${styles.header} ${bordered ? styles.bordered : ''} ${
         scrolled ? styles.scrolled : ''
       } ${hidden ? styles.hidden : ''} ${menuOpen ? styles.menuActive : ''}`}
@@ -118,6 +121,7 @@ export default function Header({ bordered = false }) {
             type="button"
             className={styles.menuBtn}
             aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
             onClick={() => setMenuOpen((o) => !o)}
           >
             {menuOpen
@@ -138,8 +142,11 @@ export default function Header({ bordered = false }) {
       </div>
 
       {/* 모바일 화이트 드롭박스 — 상단 메뉴, 가운데 정렬·1줄씩 */}
+      {/* 닫힌 메뉴는 inert 로 포커스·읽기 대상에서 뺀다(화면에서는 높이 0 으로 접혀 있다) */}
       <div
+        id="mobile-menu"
         className={`${styles.mobileMenu} ${menuOpen ? styles.mobileMenuOpen : ''}`}
+        inert={menuOpen ? undefined : ''}
       >
         <div className={styles.mobileMenuInner}>
           {NAV.map((item) => (

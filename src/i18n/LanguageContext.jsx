@@ -64,6 +64,12 @@ export function LanguageProvider({ children }) {
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
 
+// 링크를 그냥 눌렀을 때만 앱 안에서 이동시키고, 새 탭으로 열려는 클릭
+// (Ctrl/Cmd/Shift/Alt + 클릭, 가운데 버튼)은 브라우저 기본 동작에 맡긴다.
+export function isPlainClick(e) {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+}
+
 export function useLang() {
   return useContext(LanguageContext)
 }
