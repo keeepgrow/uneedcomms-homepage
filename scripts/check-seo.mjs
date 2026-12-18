@@ -268,7 +268,8 @@ for (const page of PAGES.filter((p) => p.indexable)) {
     }
     if (/<a\b[^>]*tabindex="-1"[^>]*target="_blank"/.test(body)) fail(`${where}: 제품 링크에 tabindex="-1" 이 있습니다.`)
     if (!/<h3\b[^>]*><button\b/.test(body)) fail(`${where}: 제품명이 제목(h3)으로 돼 있지 않습니다.`)
-    if (!/<link rel="preload" as="image"[^>]*fetchpriority="high"/.test(html)) fail(`${where}: 히어로 정지 이미지 preload 가 없습니다.`)
+    // 히어로 정지 이미지(약 670KB)를 preload 하면 작은 레이어 이미지들이 밀려 첫 화면이 오히려 늦어진다(실측).
+    if (/<link rel="preload" as="image"/.test(html)) fail(`${where}: 이미지 preload 가 있습니다(히어로 레이어 로딩을 늦춘다).`)
     if (/<video\b[^>]*\ssrc=/.test(body)) fail(`${where}: 히어로 영상에 src 가 미리 들어 있습니다(바로 내려받게 됨).`)
   }
   // 영문 페이지의 RSS 링크는 한국어 피드임을 밝혀야 한다.
