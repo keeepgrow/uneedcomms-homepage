@@ -37,6 +37,7 @@
 .logo {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   color: inherit;
 }
 
@@ -78,9 +79,11 @@
   font-weight: 500;
 }
 
-/* 언어 전환 링크 — 예전 버튼과 같은 크기(브라우저 기본 버튼 여백)를 유지 */
+/* 언어 전환 링크 — 예전 버튼과 같은 자리(여백 없는 글자 폭)를 차지한다.
+   누르는 영역만 padding 으로 넓히고, 같은 크기의 음수 margin 으로 배치 폭은 늘리지 않는다. */
 .langLink {
-  padding: 1px 6px;
+  padding: 6px;
+  margin: -6px;
 }
 
 .langActive {
@@ -104,6 +107,7 @@
 /* 모바일 메뉴 토글 텍스트 — 데스크탑 숨김 */
 .menuBtn {
   display: none;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
   color: inherit;
@@ -177,5 +181,15 @@
 
   .mobileLink:first-child {
     border-top: none;
+  }
+}
+
+/* 좁은 화면(작은 폰, 브라우저 글자 확대) — 로고와 '메뉴'가 붙지 않게 오른쪽 묶음 간격을 줄인다 */
+@media (max-width: 360px) {
+  .right {
+    gap: 22px;
+  }
+  .lang {
+    gap: 8px;
   }
 }
