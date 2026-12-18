@@ -13,7 +13,7 @@ const NAV = [
 
 // NAV 아이템 렌더링 (외부 링크는 새창, 내부는 라우터 Link)
 function NavItem({ item, className, onClick }) {
-  const { t } = useLang()
+  const { t, lp } = useLang()
   return item.external ? (
     <a
       href={item.href}
@@ -25,14 +25,32 @@ function NavItem({ item, className, onClick }) {
       {t(item.label)}
     </a>
   ) : (
-    <Link to={item.to} className={className} onClick={onClick}>
+    <Link to={lp(item.to)} className={className} onClick={onClick}>
       {t(item.label)}
     </Link>
   )
 }
 
 export default function Header({ bordered = false }) {
-  const { lang, setLang } = useLang()
+  const { lang, setLang, lp, switchPath } = useLang()
+  // 언어 전환은 같은 페이지의 다른 언어 주소로 가는 진짜 링크다(크롤러도 따라갈 수 있다).
+  // 클릭하면 선택을 기억하고 앱 안에서 이동한다.
+  const langLink = (code, label, title) => (
+    <Link
+      to={switchPath(code)}
+      hrefLang={code}
+      lang={code}
+      title={title}
+      className={`${styles.langLink} ${lang === code ? styles.langActive : styles.langInactive}`}
+      aria-current={lang === code ? 'true' : undefined}
+      onClick={(e) => {
+        e.preventDefault()
+        setLang(code)
+      }}
+    >
+      {label}
+    </Link>
+  )
   const [scrolled, setScrolled] = useState(false) // 스크롤 시 흰 배경
   const [hidden, setHidden] = useState(false) // 다운=숨김 / 업=노출
   const [menuOpen, setMenuOpen] = useState(false) // 모바일 메뉴 드롭박스
@@ -79,12 +97,17 @@ export default function Header({ bordered = false }) {
       } ${hidden ? styles.hidden : ''} ${menuOpen ? styles.menuActive : ''}`}
     >
       <div className={`container ${styles.inner}`}>
-        <Link to="/" className={styles.logo} aria-label="유니드컴즈 홈" onClick={closeMenu}>
+        <Link
+          to={lp('/')}
+          className={styles.logo}
+          aria-label={lang === 'en' ? 'UneedComms home' : '유니드컴즈 홈'}
+          onClick={closeMenu}
+        >
           <Logo className={styles.logoMark} />
         </Link>
 
         <div className={styles.right}>
-          <nav className={styles.nav}>
+          <nav className={styles.nav} aria-label={lang === 'en' ? 'Main menu' : '주 메뉴'}>
             {NAV.map((item) => (
               <NavItem key={item.label} item={item} className={styles.navLink} />
             ))}
@@ -107,23 +130,9 @@ export default function Header({ bordered = false }) {
           </button>
 
           <div className={styles.lang}>
-            <button
-              type="button"
-              className={lang === 'ko' ? styles.langActive : styles.langInactive}
-              onClick={() => setLang('ko')}
-              aria-pressed={lang === 'ko'}
-            >
-              KR
-            </button>
+            {langLink('ko', 'KR', '한국어')}
             <span className={styles.langDivider} aria-hidden="true" />
-            <button
-              type="button"
-              className={lang === 'en' ? styles.langActive : styles.langInactive}
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-            >
-              EN
-            </button>
+            {langLink('en', 'EN', 'English')}
           </div>
         </div>
       </div>

@@ -9,7 +9,7 @@ import styles from './Newsroom.module.css'
 const featured = latestNews(5)
 
 export default function Newsroom() {
-  const { t, lang } = useLang()
+  const { t, lang, lp } = useLang()
   return (
     <section className={styles.section} id="newsroom">
       <div className={`container ${styles.inner}`}>
@@ -36,7 +36,9 @@ export default function Newsroom() {
                     <span className={styles.source}>
                       {lang === 'en' && item.sourceEn ? item.sourceEn : item.source}
                     </span>
-                    <span className={styles.date}>{item.date}</span>
+                    <time className={styles.date} dateTime={item.date}>
+                      {item.date}
+                    </time>
                   </div>
                   <p className={styles.headline}>
                     {lang === 'en' && item.titleEn ? item.titleEn : item.title}
@@ -47,7 +49,7 @@ export default function Newsroom() {
           </ul>
 
           <div className={styles.moreWrap}>
-            <Link to="/newsroom/" className={styles.more}>
+            <Link to={lp('/newsroom/')} className={styles.more}>
               {t('전체보기')}
               <DotArrow dir="right" />
             </Link>

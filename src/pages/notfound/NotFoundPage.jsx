@@ -7,7 +7,7 @@ import styles from './NotFoundPage.module.css'
 // 없는 주소로 들어왔을 때 보여 주는 화면.
 // GitHub Pages 가 404 상태 코드와 함께 404.html 을 내려주고, 앱이 뜨면 이 화면이 나온다.
 export default function NotFoundPage() {
-  const { lang } = useLang()
+  const { lang, lp } = useLang()
   const en = lang === 'en'
   return (
     <>
@@ -24,13 +24,13 @@ export default function NotFoundPage() {
               : '주소가 바뀌었거나 삭제된 페이지일 수 있습니다.'}
           </p>
           <nav className={styles.links} aria-label={en ? 'Main pages' : '주요 페이지'}>
-            <Link to="/" className={styles.link}>
+            <Link to={lp('/')} className={styles.link}>
               {en ? 'Home' : '홈'}
             </Link>
-            <Link to="/about/" className={styles.link}>
+            <Link to={lp('/about/')} className={styles.link}>
               {en ? 'About' : '회사소개'}
             </Link>
-            <Link to="/newsroom/" className={styles.link}>
+            <Link to={lp('/newsroom/')} className={styles.link}>
               {en ? 'Newsroom' : '뉴스룸'}
             </Link>
           </nav>

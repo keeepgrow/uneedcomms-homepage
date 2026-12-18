@@ -13,7 +13,7 @@ const NAV = [
 ]
 
 export default function Footer({ sitemap = true }) {
-  const { t, lang } = useLang()
+  const { t, lang, lp } = useLang()
   const dotsRef = useRef(null)
 
   // 푸터 끝으로 스크롤할수록 도트가 부드럽게 위로 최대 100px 상승 (스크롤 연동)
@@ -58,10 +58,14 @@ export default function Footer({ sitemap = true }) {
             aria-hidden="true"
           />
           <div className={`container ${styles.topInner}`}>
-            <Link to="/" className={styles.logoLink} aria-label="유니드컴즈 홈">
+            <Link
+              to={lp('/')}
+              className={styles.logoLink}
+              aria-label={lang === 'en' ? 'UneedComms home' : '유니드컴즈 홈'}
+            >
               <Logo className={styles.logo} mono />
             </Link>
-            <nav className={styles.nav}>
+            <nav className={styles.nav} aria-label={lang === 'en' ? 'Sitemap' : '사이트맵'}>
               {NAV.map((item) =>
                 item.external ? (
                   <a
@@ -74,7 +78,7 @@ export default function Footer({ sitemap = true }) {
                     {t(item.label)}
                   </a>
                 ) : (
-                  <Link key={item.to} to={item.to} className={styles.navLink}>
+                  <Link key={item.to} to={lp(item.to)} className={styles.navLink}>
                     {t(item.label)}
                   </Link>
                 )

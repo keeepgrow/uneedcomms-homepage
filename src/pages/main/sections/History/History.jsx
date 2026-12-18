@@ -4,7 +4,7 @@ import { useLang } from '../../../../i18n/LanguageContext.jsx'
 import styles from './History.module.css'
 
 export default function History() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const startIdx = Math.max(
     0,
     historyYears.findIndex((y) => y.year === historyDefaultYear),
@@ -110,7 +110,7 @@ export default function History() {
         onPointerUp={onUp}
         onPointerCancel={onUp}
         role="group"
-        aria-label="연혁 연도 스와이프"
+        aria-label={lang === 'en' ? 'Swipe through history by year' : '연혁 연도 스와이프'}
       >
         <div
           className={styles.track}

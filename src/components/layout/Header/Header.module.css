@@ -78,6 +78,11 @@
   font-weight: 500;
 }
 
+/* 언어 전환 링크 — 예전 버튼과 같은 크기(브라우저 기본 버튼 여백)를 유지 */
+.langLink {
+  padding: 1px 6px;
+}
+
 .langActive {
   color: inherit;
   font-weight: 700;

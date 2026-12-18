@@ -4,6 +4,8 @@
 // 검사 항목
 //   1. 주소별 페이지: 파일 존재, title·description·robots·canonical 이 정확히 하나씩,
 //      canonical·og:url 이 정본 주소와 일치, 페이지끼리 title·description 이 겹치지 않음
+//      hreflang 이 언어별 페이지끼리 서로를 가리킴, JSON-LD 가 올바른 JSON 이고 회사 정보가 일관됨,
+//      본문이 HTML 에 미리 들어 있고(자바스크립트 없이 읽힘) 언어가 주소와 맞음
 //   2. 소유권 확인 메타 2종이 모든 페이지에 원래 값 그대로 있음
 //   3. 색인·인용을 막는 신호(noindex, nosnippet, noarchive, data-nosnippet 등)가 섞여 들지 않음
 //   4. 404.html 은 noindex
@@ -13,7 +15,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
-import { PAGES, ROBOTS_INDEX, SITE_ORIGIN, absoluteUrl } from '../src/seo/site.js'
+import { PAGES, ROBOTS_INDEX, SITE_ORIGIN, absoluteUrl, alternatesOf } from '../src/seo/site.js'
 
 const root = process.cwd()
 const dist = resolve(root, 'dist')
@@ -128,6 +130,101 @@ for (const page of PAGES) {
   }
   if (/data-nosnippet/i.test(html)) fail(`${where}: data-nosnippet 속성이 있습니다.`)
   if (/<meta\b[^>]*name="keywords"/i.test(html)) fail(`${where}: meta keywords 는 쓰지 않습니다.`)
+}
+
+// ── 1-2. hreflang · JSON-LD · 본문 ────────────────────────────────
+const ORG_ID = `${SITE_ORIGIN}/#organization`
+const orgSeen = new Map() // lang → Organization JSON 문자열(같은 언어 페이지끼리 같아야 함)
+const stripTags = (html) =>
+  html
+    .replace(/<script[\s\S]*?<\/script>/g, ' ')
+    .replace(/<style[\s\S]*?<\/style>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+for (const page of PAGES.filter((p) => p.indexable)) {
+  const rel = `${page.path.slice(1)}index.html`
+  const where = `${page.path} (${rel})`
+  if (!existsSync(resolve(dist, rel))) continue
+  const html = read(rel)
+
+  // hreflang: site.js 의 대응 주소와 같아야 하고, 상대 페이지도 이 페이지를 가리켜야 한다.
+  const found = tags(html, /<link\b[^>]*rel="alternate"[^>]*hreflang="[^"]*"[^>]*>/g).map((t) => ({
+    hreflang: attr(t, 'hreflang'),
+    href: attr(t, 'href'),
+  }))
+  const expected = alternatesOf(page)
+  const key = (list) => list.map((a) => `${a.hreflang}=${a.href}`).sort().join(' ')
+  if (key(found) !== key(expected)) fail(`${where}: hreflang 이 site.js 와 다릅니다(${key(found) || '없음'}).`)
+  if (expected.length && !expected.some((a) => a.hreflang === page.lang && a.href === absoluteUrl(page.path))) {
+    fail(`${where}: hreflang 에 자기 자신이 없습니다.`)
+  }
+  for (const alt of expected.filter((a) => a.hreflang !== 'x-default' && a.hreflang !== page.lang)) {
+    const otherRel = `${alt.href.slice(SITE_ORIGIN.length + 1)}index.html`
+    const other = existsSync(resolve(dist, otherRel)) ? read(otherRel) : ''
+    if (!other.includes(`hreflang="${page.lang}" href="${absoluteUrl(page.path)}"`)) {
+      fail(`${where}: ${alt.href} 가 이 페이지를 hreflang 으로 되가리키지 않습니다.`)
+    }
+  }
+
+  // JSON-LD
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+  if (blocks.length !== 1) {
+    fail(`${where}: JSON-LD 블록이 ${blocks.length}개입니다(1개여야 함).`)
+  } else {
+    try {
+      const data = JSON.parse(blocks[0][1])
+      const graph = data['@graph'] || []
+      const org = graph.find((n) => n['@id'] === ORG_ID)
+      const web = graph.find((n) => n['@id'] === `${absoluteUrl(page.path)}#webpage`)
+      if (data['@context'] !== 'https://schema.org') fail(`${where}: JSON-LD @context 가 schema.org 가 아닙니다.`)
+      if (!org || org['@type'] !== 'Organization' || !org.name || !org.url) fail(`${where}: JSON-LD 에 Organization 이 없습니다.`)
+      if (!graph.some((n) => n['@type'] === 'WebSite')) fail(`${where}: JSON-LD 에 WebSite 가 없습니다.`)
+      if (!web || web.url !== absoluteUrl(page.path) || web.inLanguage !== page.lang) {
+        fail(`${where}: JSON-LD 의 페이지 정보(url·inLanguage)가 주소와 다릅니다.`)
+      }
+      if (org) {
+        const text = JSON.stringify(org)
+        if (orgSeen.has(page.lang) && orgSeen.get(page.lang) !== text) {
+          fail(`${where}: Organization 정보가 같은 언어의 다른 페이지와 다릅니다.`)
+        }
+        orgSeen.set(page.lang, text)
+      }
+      // 화면에 없는 평점·리뷰·가격, 남의 기사를 내 기사로 표시하는 타입은 쓰지 않는다.
+      const flat = JSON.stringify(data)
+      for (const banned of ['aggregateRating', '"review"', '"offers"', 'NewsArticle', 'FAQPage', 'SoftwareApplication']) {
+        if (flat.includes(banned)) fail(`${where}: JSON-LD 에 ${banned} 가 있습니다(화면에 없는 정보).`)
+      }
+      if (/"(logo|image|url)":"data:/.test(flat)) fail(`${where}: JSON-LD 에 data: 주소가 있습니다.`)
+    } catch (e) {
+      fail(`${where}: JSON-LD 가 올바른 JSON 이 아닙니다(${e.message}).`)
+    }
+  }
+
+  // 본문: 자바스크립트 없이도 읽혀야 한다.
+  const rootStart = html.indexOf('<div id="root">')
+  const body = rootStart === -1 ? '' : html.slice(rootStart, html.lastIndexOf('</body>'))
+  const text = stripTags(body)
+  const h1 = body.match(/<h1\b/g) || []
+  if (text.length < 300) fail(`${where}: 본문이 HTML 에 없습니다(글자 수 ${text.length}).`)
+  if (h1.length !== 1) fail(`${where}: <h1> 이 ${h1.length}개입니다(1개여야 함).`)
+  if (!/<main\b/.test(body)) fail(`${where}: <main> 이 없습니다.`)
+  const hangul = (text.match(/[가-힣]/g) || []).length
+  if (page.lang === 'en' && hangul / text.length > 0.02) {
+    fail(`${where}: 영문 페이지인데 한글이 ${hangul}자 섞여 있습니다(번역 누락 의심).`)
+  }
+  if (page.lang === 'ko' && hangul / text.length < 0.2) fail(`${where}: 한국어 페이지인데 한글이 거의 없습니다.`)
+  // 내부 링크는 끝 슬래시가 붙은 정본 주소여야 하고 실제 파일이 있어야 한다.
+  for (const m of body.matchAll(/<a\b[^>]*href="(\/[^"#]*)(#[^"]*)?"/g)) {
+    const href = m[1]
+    if (!href.endsWith('/')) fail(`${where}: 내부 링크 ${href} 에 끝 슬래시가 없습니다.`)
+    else if (!existsSync(resolve(dist, `${href.slice(1)}index.html`))) fail(`${where}: 내부 링크 ${href} 의 페이지가 없습니다.`)
+  }
+  for (const m of body.matchAll(/<img\b[^>]*>/g)) {
+    if (!/\balt=/.test(m[0])) fail(`${where}: alt 가 없는 이미지가 있습니다.`)
+  }
 }
 
 // ── 4. 404.html ────────────────────────────────────────────────────

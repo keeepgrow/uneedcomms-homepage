@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/build-pages.mjs",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/build-pages.mjs",
     "check:seo": "node scripts/check-seo.mjs",
     "preview": "vite preview"
   },

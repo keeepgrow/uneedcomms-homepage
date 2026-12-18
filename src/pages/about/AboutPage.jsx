@@ -139,7 +139,11 @@ export default function AboutPage() {
               <img
                 className={styles.spiritImg}
                 src={spiritImg}
-                alt="한끗이 있는 사람 — 블루 하프톤 이미지"
+                alt={
+                  lang === 'en'
+                    ? 'People with Hankkeut — blue halftone illustration'
+                    : '한끗이 있는 사람 — 블루 하프톤 이미지'
+                }
               />
             </div>
           </div>
@@ -159,7 +163,11 @@ export default function AboutPage() {
               <img
                 className={styles.diagramImg}
                 src={lang === 'en' ? flywheelEnImg : flywheelImg}
-                alt="유니드컴즈 플라이휠 다이어그램"
+                alt={
+                  lang === 'en'
+                    ? 'The UneedComms flywheel: business opportunity, new business unit, business-unit flywheels, customers, revenue'
+                    : '유니드컴즈 플라이휠 다이어그램: 비즈니스 기회, 사업부 신설, 사업부 플라이휠, 고객창출, 수익창출'
+                }
               />
             </div>
           </div>

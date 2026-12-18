@@ -27,7 +27,9 @@ function newsXmlDownload() {
 // vite build 뒤에 scripts/build-pages.mjs 가 만든다(package.json 의 build 스크립트).
 // 로컬·배포 모두 루트('/')로 서빙. 라우팅·애셋 경로는 이 base를 따르므로
 // 서브경로 배포가 필요하면 이 값만 바꾸면 된다(소스에 경로 하드코딩 없음).
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), newsXmlDownload()],
   base: '/',
-})
+  // 본문 렌더링용 번들(dist-ssr)에는 public/ 파일을 복사하지 않는다(배포물은 dist 하나).
+  build: { copyPublicDir: !isSsrBuild },
+}))
