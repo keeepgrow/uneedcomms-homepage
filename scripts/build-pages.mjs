@@ -43,10 +43,11 @@ const ssrEntry = resolve(root, 'dist-ssr/entry-server.js')
 const { render, buildJsonLd, buildLlmsTxt, buildRss } = await import(pathToFileURL(ssrEntry).href)
 
 // 뉴스룸 RSS 는 한국어 기사 목록 하나뿐이다. 영문 페이지에서는 그 사실을 제목에 밝힌다.
+// (hreflang 속성은 붙이지 않는다. 검색엔진이 언어별 대응 주소 표기로 잘못 읽을 수 있다.)
 const RSS_LINK = /<link rel="alternate" type="application\/rss\+xml"[^>]*>/
 if (!RSS_LINK.test(template)) throw new Error('build-pages: index.html 에 RSS 링크가 없습니다.')
 const RSS_LINK_EN =
-  '<link rel="alternate" type="application/rss+xml" title="UneedComms Newsroom (press articles in Korean)" hreflang="ko" href="/rss.xml" />'
+  '<link rel="alternate" type="application/rss+xml" title="UneedComms Newsroom (press articles in Korean)" href="/rss.xml" />'
 
 // 404.html 은 어떤 주소(/en/... 포함)에서 뜰지 모른다. 자바스크립트가 돌기 전(또는 못 돌 때) 보이도록
 // 한국어·영어를 함께 적은 안내를 넣어 둔다. 앱이 뜨면 주소의 언어에 맞는 화면으로 바뀐다

@@ -154,9 +154,8 @@ for (const page of PAGES.filter((p) => p.indexable)) {
   const html = read(rel)
 
   // hreflang: site.js 의 대응 주소와 같아야 하고, 상대 페이지도 이 페이지를 가리켜야 한다.
-  const found = tags(html, /<link\b[^>]*rel="alternate"[^>]*hreflang="[^"]*"[^>]*>/g)
-    .filter((t) => !/\btype=/.test(t)) // RSS 링크(type 이 있는 alternate)는 언어별 주소가 아니다
-    .map((t) => ({
+  // hreflang 이 붙은 alternate 링크는 언어별 대응 주소뿐이어야 한다(RSS 링크 등에 붙이면 안 된다).
+  const found = tags(html, /<link\b[^>]*rel="alternate"[^>]*hreflang="[^"]*"[^>]*>/g).map((t) => ({
     hreflang: attr(t, 'hreflang'),
     href: attr(t, 'href'),
   }))
@@ -273,8 +272,8 @@ for (const page of PAGES.filter((p) => p.indexable)) {
     if (/<video\b[^>]*\ssrc=/.test(body)) fail(`${where}: 히어로 영상에 src 가 미리 들어 있습니다(바로 내려받게 됨).`)
   }
   // 영문 페이지의 RSS 링크는 한국어 피드임을 밝혀야 한다.
-  if (page.lang === 'en' && !/<link rel="alternate" type="application\/rss\+xml"[^>]*hreflang="ko"/.test(html)) {
-    fail(`${where}: 영문 페이지의 RSS 링크에 hreflang="ko" 표기가 없습니다.`)
+  if (page.lang === 'en' && !/<link rel="alternate" type="application\/rss\+xml"[^>]*title="[^"]*Korean[^"]*"/.test(html)) {
+    fail(`${where}: 영문 페이지의 RSS 링크 제목에 한국어 피드라는 표기가 없습니다.`)
   }
   if (h1.length !== 1) fail(`${where}: <h1> 이 ${h1.length}개입니다(1개여야 함).`)
   if (!/<main\b/.test(body)) fail(`${where}: <main> 이 없습니다.`)
