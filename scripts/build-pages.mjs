@@ -74,14 +74,6 @@ function pageHtml(page, { body = true } = {}) {
       throw new Error(`build-pages: ${page.path} 본문 렌더링 결과가 비어 있습니다.`)
     }
     html = html.replace(ROOT_EMPTY, () => `<div id="root">${markup}</div>`)
-    // 홈의 첫 화면에서 가장 큰 그림은 히어로 정지 이미지(영상의 poster)다. 먼저 받도록 알려 준다.
-    const poster = page.id === 'home' ? markup.match(/<video\b[^>]*\bposter="([^"]+)"/)?.[1] : null
-    if (poster) {
-      html = html.replace(
-        '<!-- seo:end -->',
-        () => `<!-- seo:end -->\n    <link rel="preload" as="image" href="${poster}" fetchpriority="high" />`
-      )
-    }
   } else if (page.id === 'notfound') {
     html = html.replace(ROOT_EMPTY, () => NOT_FOUND_FALLBACK)
   }

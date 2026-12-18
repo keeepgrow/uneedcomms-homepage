@@ -34,9 +34,10 @@
 
 .close {
   /* 누르기 쉬운 크기(40px) */
+  flex: 0 0 40px;
   width: 40px;
   height: 40px;
-  margin: -6px -4px -6px -6px;
+  margin-block: -6px;
   border-radius: 50%;
   font-size: 18px;
   line-height: 1;
