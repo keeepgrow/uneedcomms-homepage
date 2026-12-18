@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # 검색엔진·AI 크롤러 정책 검사 — 어긋나면 배포하지 않는다(scripts/check-seo.mjs)
+      - run: npm run check:seo
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

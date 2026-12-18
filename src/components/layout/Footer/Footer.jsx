@@ -7,8 +7,8 @@ import { useLang } from '../../../i18n/LanguageContext.jsx'
 
 const NAV = [
   { label: '홈', to: '/' },
-  { label: '회사소개', to: '/about' },
-  { label: '뉴스룸', to: '/newsroom' },
+  { label: '회사소개', to: '/about/' },
+  { label: '뉴스룸', to: '/newsroom/' },
   { label: '채용', href: 'https://uneedcomms.ninehire.site/', external: true },
 ]
 

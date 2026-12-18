@@ -4,25 +4,14 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- seo:start — 이 블록은 빌드 때 주소별로 다시 만들어진다(scripts/build-pages.mjs, 값은 src/seo/site.js).
+         여기 적힌 것은 개발 서버용 기본값(홈)이다. 링크 미리보기 이미지는 scripts/generate-og-image.mjs 로 다시 만든다 -->
     <title>유니드컴즈 | UNEEDCOMMS</title>
     <meta name="description" content="한 사람이 해낼 수 있는 일의 최대치. 커머스 특화 AI로 성장을 만드는 유니드컴즈." />
-    <!-- 링크 미리보기(카카오톡·슬랙·페이스북 등). 이미지는 scripts/generate-og-image.mjs 로 다시 만든다 -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="유니드컴즈" />
-    <meta property="og:url" content="https://www.uneedcomms.com/" />
-    <meta property="og:title" content="유니드컴즈 | UNEEDCOMMS" />
-    <meta property="og:description" content="한 사람이 해낼 수 있는 일의 최대치. 커머스 특화 AI로 성장을 만드는 유니드컴즈." />
-    <meta property="og:image" content="https://www.uneedcomms.com/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="한 사람이 해낼 수 있는 일의 넓이와 깊이를 바꾸는, 지혜로운 AI 에이전트를 만듭니다." />
-    <meta property="og:locale" content="ko_KR" />
-    <!-- 영문 미리보기는 빌드 때 만들어지는 /en/ 페이지가 담당한다(vite.config.js 의 englishOgPage) -->
-    <meta property="og:locale:alternate" content="en_US" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="유니드컴즈 | UNEEDCOMMS" />
-    <meta name="twitter:description" content="한 사람이 해낼 수 있는 일의 최대치. 커머스 특화 AI로 성장을 만드는 유니드컴즈." />
-    <meta name="twitter:image" content="https://www.uneedcomms.com/og-image.png" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <link rel="canonical" href="https://www.uneedcomms.com/" />
+    <!-- seo:end -->
+    <!-- 소유권 확인 메타 — 지우거나 값을 바꾸면 Google 검색·비즈니스 프로필 연결이 끊긴다 -->
     <meta name="google-site-verification" content="bi96toGTmKCyZgDHrej-77-KNIHpt7s_xNmltMYTNlA" />
     <meta name="business-profile-verification" content="c4vDDw-dAvsaBcvYtzA2Eqoyrf1JxdqcdIlxDsPt5aU">
     <!-- PostHog 사용자 분석 -->
