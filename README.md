@@ -53,6 +53,13 @@ npm run preview    # 빌드 결과를 로컬에서 미리보기
 
 ---
 
+## 도메인 연결과 백로그
+
+- `www.uneedcomms.com` 은 GitHub Pages, `uneedcomms.com`(www 없는 주소)은 Vercel 리디렉션을 거쳐 `www` 로 넘어갑니다. 구조와 확인 방법은 [docs/도메인-연결-가이드.md](docs/도메인-연결-가이드.md) 를 보세요.
+- 나중에 처리할 일은 [backlog/](backlog/README.md) 에 모읍니다. 공개 저장소이므로 대외비는 적지 않습니다.
+
+---
+
 ## 폴더 구조
 
 ```
